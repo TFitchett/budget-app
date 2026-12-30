@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Budget: the accent green, edge to edge, with a white two-segment donut like Home's chart: a
+       solid three-quarter segment and a 40% white quarter, both with square ends, so they meet as
+       two parts of one ring. The ring's outer radius is 144, inside the maskable safe zone (a
+       circle of radius 204.8, 40% of the width), so no launcher's crop cuts it. -->
+  <rect width="512" height="512" fill="#15803D"/>
+  <path d="M136 256A120 120 0 0 1 256 136" fill="none" stroke="#FFFFFF" stroke-opacity="0.4" stroke-width="48" stroke-linecap="butt"/>
+  <path d="M256 136A120 120 0 1 1 136 256" fill="none" stroke="#FFFFFF" stroke-width="48" stroke-linecap="butt"/>
+</svg>
