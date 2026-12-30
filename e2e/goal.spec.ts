@@ -51,7 +51,7 @@ test('Settings shows the bucket, categories, backup and about sections', async (
   await expect(page.getByText('Applies to March and later months. Earlier months keep their bucket.')).toBeVisible();
   await expect(page.getByRole('link', { name: /Categories/ })).toHaveAccessibleName('Categories 3 categories');
   await expect(page.getByRole('link', { name: /Backup/ })).toHaveAccessibleName('Backup No backup yet');
-  await expect(settingsMain(page).getByRole('definition')).toHaveText('1.0.2');
+  await expect(settingsMain(page).getByRole('definition')).toHaveText('1.1.0');
   await expect(settingsMain(page).getByRole('term')).toHaveText('Version');
   await expect(page.getByText('Everything stays on this phone.')).toBeVisible();
 

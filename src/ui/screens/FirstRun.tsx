@@ -7,9 +7,10 @@ import { BucketField, bucketProblem } from '../components/BucketField';
 import { Icon } from '../components/Icon';
 import type { Actions } from '../useAppData';
 
-/** First run: the monthly bucket and the categories. Start saves both and lands on Home. */
+/** First run: the monthly bucket, or none (saved as 0), and the categories. Start saves both and lands on Home. */
 export function FirstRun({ actions }: { actions: Actions }) {
   const [bucketText, setBucketText] = useState('');
+  const [trackOnly, setTrackOnly] = useState(false);
   const [options, setOptions] = useState<string[]>([...SUGGESTED_CATEGORIES]);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const [ownText, setOwnText] = useState('');
@@ -18,9 +19,10 @@ export function FirstRun({ actions }: { actions: Actions }) {
   // Guards Start synchronously: two taps in one task both run before a re-render disables it.
   const inFlight = useRef(false);
 
-  const bucketCents = parseAmount(bucketText);
-  const bucketOk = bucketCents !== null && bucketCents > 0;
-  const problem = bucketProblem(bucketText);
+  // A typed amount stays in the disabled field, so turning the choice off brings it back.
+  const bucketCents = trackOnly ? 0 : parseAmount(bucketText);
+  const bucketOk = trackOnly || (bucketCents !== null && bucketCents > 0);
+  const problem = trackOnly ? null : bucketProblem(bucketText);
   const picked = options.filter((name) => chosen.has(name));
   const ready = bucketOk && picked.length > 0;
 
@@ -59,13 +61,13 @@ export function FirstRun({ actions }: { actions: Actions }) {
         ? 'Enter your monthly bucket to continue.'
         : picked.length === 0
           ? 'Pick at least one category to continue.'
-          : `${formatCents(bucketCents ?? 0)} a month, ${picked.length} ${picked.length === 1 ? 'category' : 'categories'}.`;
+          : `${trackOnly ? 'Tracking only' : `${formatCents(bucketCents ?? 0)} a month`}, ${picked.length} ${picked.length === 1 ? 'category' : 'categories'}.`;
 
   return (
     <main class="screen firstrun">
       <header class="intro">
         <h1>Set up your budget</h1>
-        <p>Set what you plan to spend each month, then pick what you spend it on.</p>
+        <p>Set what you plan to spend each month, or track without a limit. Then pick what you spend on.</p>
       </header>
 
       <section class="card">
@@ -74,8 +76,15 @@ export function FirstRun({ actions }: { actions: Actions }) {
           value={bucketText}
           problem={problem}
           help="Your bucket is the money you plan to spend in a month. It refills in full on the 1st."
+          disabled={trackOnly}
           onInput={setBucketText}
         />
+        <label class="choice track">
+          <input type="checkbox" checked={trackOnly} aria-describedby="track-help" onChange={(e) => setTrackOnly(e.currentTarget.checked)} />
+          <span class="box" aria-hidden="true"><Icon name="check" /></span>
+          <span class="name">Just track my spending</span>
+        </label>
+        <p id="track-help" class="help">Home then shows what you spent, with no limit. You can set a bucket later in Settings.</p>
       </section>
 
       <section class="card" aria-labelledby="cats-title">

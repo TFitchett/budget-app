@@ -1,6 +1,6 @@
 # Install Budget on your iPhone
 
-Budget tracks your spending against an amount you set for the month. It runs on your phone only: no account, and nobody else can see what you enter.
+Budget tracks your spending against an amount you set for the month, or tracks it with no limit. It runs on your phone only: no account, and nobody else can see what you enter.
 
 You need Safari and an internet connection for the install. After that the app works offline.
 
@@ -15,7 +15,7 @@ You need Safari and an internet connection for the install. After that the app w
 
 ## Set up your budget
 
-1. Enter your **Monthly bucket**: the amount you want to spend in a month, without bills.
+1. Enter your **Monthly bucket**: the amount you want to spend in a month, without bills. To track what you spend with no limit, tick **Just track my spending** instead.
 2. Under **Categories**, tick the ones you spend on. To add your own, type it under **Add your own** and tap **Add**.
 3. Tap **Start**.
 

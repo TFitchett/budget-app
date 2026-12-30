@@ -130,6 +130,8 @@ svg.i { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-widt
   font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
 }
 .money-field input:focus-visible { outline: none; }
+.money-field:has(input:disabled) { background: var(--control); border-color: transparent; }
+.money-field:has(input:disabled) :is(input, .currency) { color: var(--ink-3); -webkit-text-fill-color: var(--ink-3); opacity: 1; }
 
 /* Bucket field (BucketField.tsx): the label as the card's heading, the money field, the problem
    (a live region that stays in the page; empty, it takes no space) and the help line. */
@@ -587,6 +589,7 @@ button.listrow:focus-visible { outline-offset: -2px; border-radius: 12px; }
 /* Settings: the bucket card, a link card each for Categories and Backup (badge, title over its
    detail, chevron, as Home's savings card), and About. */
 .screen.settings .bucket .primary { margin-top: 16px; }
+.screen.settings .bucket .outline { width: 100%; margin-top: 8px; }
 .screen.settings .link {
   display: flex; align-items: center; gap: 12px; padding-top: 16px; padding-bottom: 16px;
   transition: background-color 120ms ease-out;
@@ -805,6 +808,8 @@ button.listrow:focus-visible { outline-offset: -2px; border-radius: 12px; }
   /* The real checkbox covers the tile, so a tap anywhere toggles it; the box below draws it. */
   position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer;
 }
+.firstrun .choice.track { margin-top: 16px; }
+.firstrun .choice.track + .help { margin-top: 8px; }
 .firstrun .box {
   width: 22px; height: 22px; flex: none; border-radius: 6px; display: grid; place-items: center;
   border: 1.5px solid var(--outline); color: var(--on-accent);

@@ -347,6 +347,20 @@ test.describe('@shots', () => {
     await shoot(page, 'savings-empty');
   });
 
+  test('without a bucket: setup, home and settings', async ({ page }) => {
+    await open(page);
+    await page.getByRole('checkbox', { name: 'Just track my spending' }).check();
+    for (const name of ['Groceries', 'Transport']) await page.getByRole('checkbox', { name }).check();
+    await shoot(page, 'nobucket-setup', { small: true });
+    await page.getByRole('button', { name: 'Start' }).click();
+    await expect(page.getByTestId('spent-figure')).toBeVisible();
+    await seed(page, { expenses: [{ amountCents: 8412, category: 'Groceries', date: '2027-03-15' }, { amountCents: 2650, category: 'Transport', date: '2027-03-12' }] });
+    await expect(page.getByTestId('spent-figure')).toHaveText('$110.62');
+    await shoot(page, 'nobucket-home', { small: true });
+    await toSettings(page);
+    await shoot(page, 'nobucket-settings', { small: true });
+  });
+
   test('settings', async ({ page }) => {
     await mockupPhone(page);
     await toSettings(page);

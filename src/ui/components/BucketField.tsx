@@ -24,11 +24,12 @@ export function bucketProblem(text: string): string | null {
  * announced once when it appears or changes, not on every keystroke; the input names it with
  * `aria-describedby` while it shows.
  */
-export function BucketField({ id, value, problem, help, onInput, inputRef }: {
+export function BucketField({ id, value, problem, help, disabled, onInput, inputRef }: {
   id: string;
   value: string;
   problem: string | null;
   help: string;
+  disabled?: boolean;
   onInput: (value: string) => void;
   inputRef?: Ref<HTMLInputElement>;
 }) {
@@ -46,6 +47,7 @@ export function BucketField({ id, value, problem, help, onInput, inputRef }: {
           enterKeyHint="done"
           placeholder="0.00"
           value={value}
+          disabled={disabled}
           aria-invalid={problem ? 'true' : undefined}
           aria-describedby={problem ? `${id}-error ${id}-help` : `${id}-help`}
           onInput={(e) => onInput(e.currentTarget.value)}

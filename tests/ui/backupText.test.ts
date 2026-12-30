@@ -111,3 +111,10 @@ describe('withDenseOrder', () => {
   });
 });
 
+describe('a bucket turned off or on by a restore', () => {
+  it('says none for the side without one', () => {
+    expect(bucketLine(180000, 0)).toBe('Monthly bucket: $1,800.00 becomes none.');
+    expect(bucketLine(0, 150000)).toBe('Monthly bucket: none becomes $1,500.00.');
+    expect(bucketLine(0, 0)).toBeNull();
+  });
+});

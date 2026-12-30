@@ -14,7 +14,7 @@ Budget leaves these out on purpose:
 ## Status and address
 
 - **Address:** `https://tfitchett.github.io/budget-app/`
-- **Version:** 1.0.2. To see the version on a phone, tap **Settings** and read **Version** under **About**.
+- **Version:** 1.1.0. To see the version on a phone, tap **Settings** and read **Version** under **About**.
 - **Checked on the Windows PC (2026-12-30):** the build, the unit tests, and end-to-end tests in two test browsers sized as phones: Chromium for the Pixel and WebKit for the iPhone. The end-to-end tests cover offline use, updates, backup export and restore, and the privacy checks.
 - **Checked on a real phone:** installed and set up on the Pixel on 2026-12-30. The install, offline, update and backup sections below describe what the build and the test browsers show, plus what platform documentation says. The other on-device checks are under way on the Pixel, and the iPhone comes next. Steps marked **(not verified)** rest on a platform claim that no primary documentation confirms.
 
@@ -24,7 +24,7 @@ Budget leaves these out on purpose:
 2. Open Chrome's menu and tap the item that installs the app. Chrome calls it **Install** or **Add to Home screen**, then **Install**. **(Not verified:** the exact wording depends on your version of Chrome.)
 3. Confirm the install. **Budget** appears on your Home screen.
 4. Open **Budget** from the Home screen icon. Use this icon from now on.
-5. On **Set up your budget**, enter your **Monthly bucket**.
+5. On **Set up your budget**, enter your **Monthly bucket**, or tick **Just track my spending** to go without one.
 6. Under **Categories**, tick the ones you spend on. To add one of your own, type it under **Add your own** and tap **Add**.
 7. Tap **Start**. The app opens on Home and asks Chrome to protect its storage.
 8. To make a first backup, tap **Settings**, then **Backup**, then **Export backup**. In the share sheet, pick a place off the phone, such as a cloud drive. If Chrome cannot share the file, the app downloads `budget-backup-YYYY-MM-DD.json` instead.
@@ -41,7 +41,7 @@ For a shorter version to send to someone, see [`docs/install-iphone.md`](docs/in
 4. Check that **Open as Web App** is on. Safari turns it on by default. Leave it on. With it off, the icon is a bookmark, and Safari's seven-day rule applies: Safari deletes a site's data after seven days of Safari use without a visit.
 5. Tap **Add**. **Budget** appears on your Home Screen.
 6. Close Safari and open **Budget** from the Home Screen icon. Use this icon from now on, never a Safari tab.
-7. On **Set up your budget**, enter your **Monthly bucket**.
+7. On **Set up your budget**, enter your **Monthly bucket**, or tick **Just track my spending** to go without one.
 8. Under **Categories**, tick the ones you spend on. To add one of your own, type it under **Add your own** and tap **Add**.
 9. Tap **Start**. The app opens on Home.
 10. To make a first backup, tap **Settings**, then **Backup**, then **Export backup**. In the share sheet, choose a place to keep the file, such as iCloud Drive.
@@ -61,7 +61,7 @@ If copying fails, the app shows the text under **Backup text to copy**, already 
 - **Log an expense:** tap the raised plus button in the tab bar (**Add expense**), type the amount, and tap a category. The expense saves at once, and **Undo** shows for 5 seconds. For another day or a note, tap **Today** or **Add note** before the category.
 - **Fix or delete an expense:** tap **History**, tap the expense, then change it and tap **Save changes**, or tap **Delete**. A refund is an edit or a delete of the original expense.
 - **Log a savings sweep:** on Home, tap the **Savings** card, then **Add sweep**. Type the amount and tap **Save sweep**.
-- **Change the bucket:** tap **Settings**, type the new **Monthly bucket** and tap **Save bucket**. The change applies to this month and later months.
+- **Change the bucket:** tap **Settings**, type the new **Monthly bucket** and tap **Save bucket**. The change applies to this month and later months. To track without a limit, tap **Stop using a bucket**.
 - **Change categories:** tap **Settings**, then **Categories**. Tap a name to rename it (**Save name**) or **Archive** it, use the arrows to reorder, and add one under **New category** or with one tap under **Suggestions**. To use an archived category again, tap **Restore** beside it.
 
 ## Back up and restore
@@ -92,7 +92,7 @@ To restore on the same phone, start at step 3. To restore on a new phone, start 
 5. Read the review under **Replace this phone's budget?**
    - **After replacing, this phone has** lists the expenses, sweeps and categories in the backup, the dates its expenses span, and the day it was made.
    - **Removed from this phone** lists the expenses, sweeps and categories on the phone now, and says how many of the expenses and sweeps are also in the backup.
-   - If the monthly bucket changes, a line below the two panels shows the old and new amounts.
+   - If the monthly bucket changes, a line below the two panels shows the old and new amounts, or **none** for a budget without one.
 6. Tap **Replace everything**, or tap **Cancel** to leave the phone as it is. **Replace everything** has no Undo. The app shows **Backup restored**.
 
 The app refuses a damaged file with a message that names the problem. For a backup from a newer version of the app, update the app first, then restore.

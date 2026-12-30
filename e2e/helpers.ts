@@ -102,7 +102,8 @@ export async function seed(page: Page, input: SeedInput) {
   }, payload);
 
   await page.reload();
-  await expect(page.getByTestId('left-figure')).toBeVisible();
+  // A budget without a bucket shows what was spent instead.
+  await expect(page.getByTestId('left-figure').or(page.getByTestId('spent-figure'))).toBeVisible();
 }
 
 /** Every record in one IndexedDB store, sorted by id. */

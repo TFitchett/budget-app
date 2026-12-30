@@ -69,8 +69,14 @@ describe('month summary', () => {
     expect(monthSummary({ expenses: [exp('2027-03-02', 180000)], bucketChanges, month: '2027-03', today: '2027-03-17' })).toMatchObject({ leftCents: 0, over: false }));
   it('a zero bucket gives zero progress', () =>
     expect(monthSummary({ expenses: [], bucketChanges: [], month: '2027-03', today: '2027-03-17' })).toMatchObject({ bucketCents: 0, progress: 0, over: false }));
-  it('a zero bucket with spending is over and fully filled', () =>
-    expect(monthSummary({ expenses: [exp('2027-03-02', 500)], bucketChanges: [], month: '2027-03', today: '2027-03-17' })).toMatchObject({ over: true, progress: 1 }));
+  it('a zero amount is no bucket: spending is never over it', () =>
+    expect(monthSummary({ expenses: [exp('2027-03-02', 500)], bucketChanges: [{ month: '2027-03', amountCents: 0 }], month: '2027-03', today: '2027-03-17' }))
+      .toMatchObject({ hasBucket: false, spentCents: 500, over: false, progress: 0 }));
+  it('turning the bucket off leaves closed months with theirs, and a later one starts again', () => {
+    const changes = setBucket(setBucket([{ month: '2027-01', amountCents: 180000 }], '2027-03', 0), '2027-05', 90000);
+    const has = (month: string) => monthSummary({ expenses: [], bucketChanges: changes, month, today: '2027-05-17' }).hasBucket;
+    expect(['2027-02', '2027-03', '2027-04', '2027-05'].map(has)).toEqual([true, false, false, true]);
+  });
   it('progress is never below zero', () =>
     expect(monthSummary({ expenses: [exp('2027-03-02', -500)], bucketChanges, month: '2027-03', today: '2027-03-17' }).progress).toBe(0));
   it('a past month has no day counters', () =>

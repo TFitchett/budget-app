@@ -14,7 +14,7 @@ import { openWithBack } from '../router';
 import type { Actions, Undo } from '../useAppData';
 
 /**
- * Settings: the monthly bucket, rows that open Categories and Backup, and About. A bucket edit
+ * Settings: the monthly bucket (or none, saved as 0), rows that open Categories and Backup, and About. A bucket edit
  * applies to the current month and later ones; earlier months keep theirs.
  */
 export function Settings({ data, today, actions, attempt, showToast }: {
@@ -34,7 +34,7 @@ export function Settings({ data, today, actions, attempt, showToast }: {
   const shownBucket = useRef(bucket);
   useEffect(() => {
     if (shownBucket.current === bucket) return;
-    const typed = parseAmount(text);
+    const typed = text.trim() === '' ? 0 : parseAmount(text); // blank stands for no bucket
     if (typed === shownBucket.current || typed === bucket) setText(centsToKeypad(bucket));
     shownBucket.current = bucket;
   }, [bucket]);
@@ -56,6 +56,15 @@ export function Settings({ data, today, actions, attempt, showToast }: {
     showToast(`Bucket set to ${formatCents(cents)} a month`, undoing(result.value));
   };
 
+  const stopBucket = async () => {
+    const result = await attempt(() => actions.setBucket(0));
+    if (!result.ok) return;
+    // The button leaves with the bucket. Focus goes to the heading, not the field, so no keyboard opens.
+    const toHeading = () => document.querySelector<HTMLElement>('main h1')?.focus({ preventScroll: true });
+    toHeading();
+    showToast('Bucket turned off', () => { void attempt(result.value, { failure: UNDO_FAILED }).then(toHeading); });
+  };
+
   const active = data.categories.filter((c) => !c.archived).length;
   const backup = backupAgeText(daysSinceBackup(data.settings.lastBackupAt, today));
 
@@ -69,11 +78,14 @@ export function Settings({ data, today, actions, attempt, showToast }: {
             id="bucket"
             value={text}
             problem={problem}
-            help={`Applies to ${monthName(month)} and later months. Earlier months keep their bucket.`}
+            help={bucket > 0
+              ? `Applies to ${monthName(month)} and later months. Earlier months keep their bucket.`
+              : `No bucket set: Home shows what you spend. A bucket applies to ${monthName(month)} and later months.`}
             onInput={setText}
             inputRef={field}
           />
           <button type="submit" class="primary" disabled={!canSave}>Save bucket</button>
+          {bucket > 0 && <button type="button" class="outline" onClick={stopBucket}>Stop using a bucket</button>}
         </form>
       </section>
 

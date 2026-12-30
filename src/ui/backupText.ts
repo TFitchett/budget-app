@@ -75,10 +75,11 @@ export function alsoInBackupLine(count: number, total: number): string | null {
   return `${count} of them ${count === 1 ? 'is' : 'are'} also in the backup.`;
 }
 
-/** `Monthly bucket: $1,800.00 becomes $1,500.00.`; null when the two match. */
+/** `Monthly bucket: $1,800.00 becomes $1,500.00.`, with `none` for a side without a bucket; null when the two match. */
 export function bucketLine(nowCents: Cents, backupCents: Cents): string | null {
   if (nowCents === backupCents) return null;
-  return `Monthly bucket: ${formatCents(nowCents)} becomes ${formatCents(backupCents)}.`;
+  const amount = (cents: Cents) => (cents > 0 ? formatCents(cents) : 'none');
+  return `Monthly bucket: ${amount(nowCents)} becomes ${amount(backupCents)}.`;
 }
 
 const UNKNOWN_CATEGORY = /^This backup is damaged: expense \d+ has an unknown category\.$/;

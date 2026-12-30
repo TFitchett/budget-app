@@ -2,8 +2,10 @@ import { daysInMonth, monthOf } from './dates';
 import type { BucketChange, Cents, Expense, LocalDate, YearMonth } from './types';
 
 export interface MonthSummary {
-  month: YearMonth; bucketCents: Cents; spentCents: Cents; leftCents: Cents; over: boolean;
-  progress: number;            // spent / bucket, capped at 1; 0 when the bucket is 0
+  month: YearMonth; bucketCents: Cents; spentCents: Cents; leftCents: Cents;
+  hasBucket: boolean;          // false when the month's bucket is 0: nothing to be left of, or over
+  over: boolean;
+  progress: number;            // spent / bucket, capped at 1; 0 without a bucket
   isCurrent: boolean; dayOfMonth: number | null; daysInMonth: number; daysLeft: number | null;
 }
 
@@ -34,13 +36,15 @@ export function monthSummary(input: { expenses: Expense[]; bucketChanges: Bucket
   const bucketCents = bucketFor(bucketChanges, month);
   const spentCents = spentIn(expenses, month);
   const leftCents = bucketCents - spentCents;
+  const hasBucket = bucketCents > 0;
   const days = daysInMonth(month);
   const isCurrent = monthOf(today) === month;
   const dayOfMonth = isCurrent ? Number(today.slice(8, 10)) : null;
   return {
     month, bucketCents, spentCents, leftCents,
-    over: leftCents < 0,
-    progress: bucketCents > 0 ? Math.max(0, Math.min(1, spentCents / bucketCents)) : spentCents > 0 ? 1 : 0,
+    hasBucket,
+    over: hasBucket && leftCents < 0,
+    progress: hasBucket ? Math.max(0, Math.min(1, spentCents / bucketCents)) : 0,
     isCurrent, dayOfMonth, daysInMonth: days,
     daysLeft: dayOfMonth === null ? null : days - dayOfMonth,
   };
