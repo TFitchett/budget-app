@@ -377,6 +377,14 @@ test.describe('@shots', () => {
     await shoot(page, 'categories-rename-error');
   });
 
+  test('categories after a short setup, two suggestions added', async ({ page }) => {
+    await firstRun(page, '1800', ['Groceries']);
+    await toCategories(page);
+    for (const name of ['Dining out', 'Transport']) await page.getByRole('button', { name: `Add ${name}`, exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Transport, added' })).toBeVisible();
+    await shoot(page, 'categories-suggestions', { small: true });
+  });
+
   test('backup idle, paste, refusal and copy fallback', async ({ page }) => {
     await mockupPhone(page, { lastBackupAt: '2027-03-15' });
     await toBackup(page);

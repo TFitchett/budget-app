@@ -14,9 +14,9 @@ Budget leaves these out on purpose:
 ## Status and address
 
 - **Address:** `https://tfitchett.github.io/budget-app/`
-- **Version:** 1.0.0. To see the version on a phone, tap **Settings** and read **Version** under **About**.
+- **Version:** 1.0.1. To see the version on a phone, tap **Settings** and read **Version** under **About**.
 - **Checked on the Windows PC (2026-12-30):** the build, the unit tests, and end-to-end tests in two test browsers sized as phones: Chromium for the Pixel and WebKit for the iPhone. The end-to-end tests cover offline use, updates, backup export and restore, and the privacy checks.
-- **Checked on a real phone:** nothing yet. The install, offline, update and backup sections below describe what the build and the test browsers show, plus what platform documentation says. The first on-device check comes next, on the Pixel and then on the iPhone. Steps marked **(not verified)** rest on a platform claim that no primary documentation confirms.
+- **Checked on a real phone:** installed and set up on the Pixel on 2026-12-30. The install, offline, update and backup sections below describe what the build and the test browsers show, plus what platform documentation says. The other on-device checks are under way on the Pixel, and the iPhone comes next. Steps marked **(not verified)** rest on a platform claim that no primary documentation confirms.
 
 ## Install on the Pixel (Chrome)
 
@@ -62,7 +62,7 @@ If copying fails, the app shows the text under **Backup text to copy**, already 
 - **Fix or delete an expense:** tap **History**, tap the expense, then change it and tap **Save changes**, or tap **Delete**. A refund is an edit or a delete of the original expense.
 - **Log a savings sweep:** on Home, tap the **Savings** card, then **Add sweep**. Type the amount and tap **Save sweep**.
 - **Change the bucket:** tap **Settings**, type the new **Monthly bucket** and tap **Save bucket**. The change applies to this month and later months.
-- **Change categories:** tap **Settings**, then **Categories**. Tap a name to rename it (**Save name**) or **Archive** it, use the arrows to reorder, and add one under **New category**. To use an archived category again, tap **Restore** beside it.
+- **Change categories:** tap **Settings**, then **Categories**. Tap a name to rename it (**Save name**) or **Archive** it, use the arrows to reorder, and add one under **New category** or with one tap under **Suggestions**. To use an archived category again, tap **Restore** beside it.
 
 ## Back up and restore
 

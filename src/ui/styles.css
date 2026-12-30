@@ -666,6 +666,12 @@ button.listrow:focus-visible { outline-offset: -2px; border-radius: 12px; }
 .screen.categories .acts .secondary { padding: 0 14px; }
 .screen.categories .add .field-label { font-size: 1rem; font-weight: 600; color: var(--ink); }
 .screen.categories .archived { padding-bottom: 8px; }
+.screen.categories .suggested { margin-top: 16px; }
+.screen.categories .picks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.screen.categories .picks .outline { display: flex; width: 100%; align-items: center; justify-content: flex-start; gap: 8px; min-height: 52px; padding: 0 12px; font-size: 0.9375rem; font-weight: 500; text-align: left; }
+.screen.categories .picks svg.i { flex: none; width: 18px; height: 18px; color: var(--ink-2); }
+.screen.categories .picks [aria-disabled="true"] { background: var(--accent-soft); border-color: transparent; cursor: default; }
+.screen.categories .picks [aria-disabled="true"] svg.i { color: var(--accent); }
 .screen.categories .archived .help { margin-top: 4px; }
 .screen.categories .archived ul { margin-top: 4px; }
 .screen.categories .archived .cat { border-top: 1px solid var(--line); }

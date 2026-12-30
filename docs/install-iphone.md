@@ -19,7 +19,7 @@ You need Safari and an internet connection for the install. After that the app w
 2. Under **Categories**, tick the ones you spend on. To add your own, type it under **Add your own** and tap **Add**.
 3. Tap **Start**.
 
-You can change all of this later in **Settings**.
+You can change all of this later in **Settings**. To add a category you missed, tap **Settings**, then **Categories**, and tap it under **Suggestions**.
 
 ## Log an expense
 

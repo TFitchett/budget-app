@@ -507,3 +507,50 @@ test('closing the add sheet never takes focus back from a field the person has m
   await expect(newField(page)).toBeFocused();
   await expect(sheet).toHaveCount(0);
 });
+
+const suggestions = (page: Page) => main(page).getByRole('group', { name: 'Suggestions' });
+const suggestion = (page: Page, name: string) => suggestions(page).getByRole('button', { name, exact: true });
+
+test('one tap adds a suggestion setup left out, and it stays in place, marked as added', async ({ page }) => {
+  await firstRun(page, '1800', ['Groceries']);
+  await toCategories(page);
+  await expect(suggestions(page).getByRole('button')).toHaveCount(11);
+  await expect(suggestion(page, 'Add Groceries')).toHaveCount(0);
+  const before = (await suggestion(page, 'Add Transport').boundingBox())!;
+  expect(before.height).toBeGreaterThanOrEqual(48);
+
+  // By keyboard here: Safari gives a tapped button no focus, and focus must not be lost.
+  await suggestion(page, 'Add Dining out').press('Enter');
+  await expect(activeNames(page)).toHaveText(['Groceries', 'Dining out']);
+  await expect(suggestion(page, 'Dining out, added')).toBeFocused();
+  await expect(suggestion(page, 'Dining out, added')).toHaveAttribute('aria-disabled', 'true');
+  // The others keep their places in the group, so a quick second tap lands on the same one.
+  await expect(suggestions(page).getByRole('button')).toHaveCount(11);
+  await suggestion(page, 'Dining out, added').click({ force: true });
+  await suggestion(page, 'Add Transport').click();
+  await expect(activeNames(page)).toHaveText(['Groceries', 'Dining out', 'Transport']);
+  expect(await tileNames(page)).toEqual(['Groceries', 'Dining out', 'Transport']);
+
+  // The next visit lists only what is left, and a reload keeps the additions.
+  await page.reload();
+  await expect(activeNames(page)).toHaveText(['Groceries', 'Dining out', 'Transport']);
+  await expect(suggestions(page).getByRole('button')).toHaveCount(9);
+});
+
+test('two quick taps on one suggestion add it once, with no error', async ({ page }) => {
+  await firstRun(page, '1800', ['Groceries']);
+  await toCategories(page);
+  await slowWrites(page, 400);
+  await suggestion(page, 'Add Pets').dblclick();
+  await expect(suggestion(page, 'Pets, added')).toBeVisible();
+  await expect(activeNames(page)).toHaveText(['Groceries', 'Pets']);
+  await expect(main(page).locator('.field-error')).toHaveCount(0);
+  expect((await storedCategories(page)).map((c) => c.name).sort()).toEqual(['Groceries', 'Pets']);
+});
+
+test('the suggestions go away once every one is in use', async ({ page }) => {
+  await firstRun(page, '1800', ['Groceries', 'Dining out', 'Transport', 'Fun', 'Shopping', 'Health', 'Pets', 'Travel', 'Home', 'Gifts', 'Personal care', 'Subscriptions']);
+  await toCategories(page);
+  await expect(newField(page)).toBeVisible();
+  await expect(suggestions(page)).toHaveCount(0);
+});

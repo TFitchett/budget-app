@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Category } from '../../src/core/types';
 import {
   activeInOrder, addCategory, archiveCategory, archivedInOrder, CategoryRefusal, cleanName, moveCategory,
-  nextColorIndex, renameCategory, restoreCategory, sameName,
+  nextColorIndex, renameCategory, restoreCategory, sameName, unusedSuggestions,
 } from '../../src/ui/categories';
 
 const cat = (id: string, order: number, colorIndex = order % 8, archived = false): Category =>
@@ -156,5 +156,21 @@ describe('archiveCategory and restoreCategory', () => {
   });
   it('leaves an active category alone', () => {
     expect(restoreCategory(three(), 'dining')).toEqual([]);
+  });
+});
+
+describe('unusedSuggestions', () => {
+  it('lists the suggestions no category has yet, in the order setup shows them', () => {
+    const list = [{ ...cat('a', 0), name: 'Groceries' }, { ...cat('b', 1), name: 'Coffee' }];
+    expect(unusedSuggestions(list)).toEqual([
+      'Dining out', 'Transport', 'Fun', 'Shopping', 'Health', 'Pets', 'Travel', 'Home', 'Gifts', 'Personal care', 'Subscriptions',
+    ]);
+  });
+
+  it('leaves out a name in another case, and an archived category, which has its own Restore', () => {
+    const list = [{ ...cat('a', 0), name: 'dining OUT' }, { ...cat('b', 1), name: 'Pets', archived: true }];
+    expect(unusedSuggestions(list)).not.toContain('Dining out');
+    expect(unusedSuggestions(list)).not.toContain('Pets');
+    expect(unusedSuggestions(list)).toHaveLength(10);
   });
 });

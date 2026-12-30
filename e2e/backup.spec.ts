@@ -915,6 +915,8 @@ test.describe('two open copies of the app', () => {
   const toastsOf = (p: Page) => p.evaluate(() => (window as unknown as { toasts: string[] }).toasts);
 
   test('copies that act on the old data while a restore lands write nothing, mark nothing and say why', async ({ page }) => {
+    // Six copies of the app and a 6 s write: about 25 s beside other tests, too near the default 30 s.
+    test.setTimeout(60_000);
     await busyPhone(page);
     // Five more copies, each about to act on the old data: B is on Backup, ready to export; C has $6
     // typed in its add sheet; D has a $50 sweep typed; E is renaming Groceries; F has a new bucket typed.

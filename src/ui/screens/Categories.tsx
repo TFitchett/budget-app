@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { AppData, Category } from '../../core/types';
-import { activeInOrder, archivedInOrder, CategoryRefusal, NAME_MAX } from '../categories';
+import { activeInOrder, archivedInOrder, CategoryRefusal, NAME_MAX, sameName, unusedSuggestions } from '../categories';
 import { AddNameForm } from '../components/AddNameForm';
 import { BackHeader } from '../components/BackHeader';
 import { Icon } from '../components/Icon';
@@ -27,8 +27,8 @@ const control = (target: FocusTarget) =>
 
 /**
  * Categories: the active categories in their order, one row each (the color and the name, which
- * opens the rename panel, then Move up and Move down); a field for a new one; and the archived ones
- * with Restore. The rename panel holds the name field, Archive, Cancel and Save name. Every change
+ * opens the rename panel, then Move up and Move down); a field for a new one, with the setup
+ * suggestions not in use yet, each added by one tap; and the archived ones with Restore. The rename panel holds the name field, Archive, Cancel and Save name. Every change
  * saves at once through the actions, which resolve it inside the write chain; a refused change shows
  * its message beside its field or row, and a failed write shows the shell's toast and leaves the
  * list as stored. Archive alone toasts, with Undo.
@@ -47,6 +47,9 @@ export function Categories({ data, actions, attempt, showToast }: {
   const [problem, setProblem] = useState<Problem | null>(null);
   const [newText, setNewText] = useState('');
   const [addProblem, setAddProblem] = useState<string | null>(null);
+  // The suggestions this visit began with. An added one stays in its place, marked, so the others
+  // never move under a finger and focus stays on the button; the next visit leaves it out.
+  const [suggested] = useState(() => unusedSuggestions(data.categories));
   const renameField = useRef<HTMLInputElement>(null);
   const newField = useRef<HTMLInputElement>(null);
   // What the fields hold now, read after a write resolves: a field is reset only if its text is
@@ -167,6 +170,13 @@ export function Categories({ data, actions, attempt, showToast }: {
     if (newNow.current !== submitted) return;
     if (result.ok) setNewText('');
     else if (result.refusal) setAddProblem(result.refusal);
+  };
+
+  const addSuggested = async (name: string) => {
+    begin();
+    setAddProblem(null);
+    // A refusal means the name is in the list by now (a second tap during the write): what was asked for.
+    await run(null, () => actions.addCategory(name));
   };
 
   const openRename = (c: Category) => {
@@ -299,6 +309,28 @@ export function Categories({ data, actions, attempt, showToast }: {
           onAdd={add}
           inputRef={newField}
         />
+        {suggested.length > 0 && (
+          <div class="suggested" role="group" aria-labelledby="suggested-title">
+            <p id="suggested-title" class="field-label">Suggestions</p>
+            <div class="picks">
+              {suggested.map((name) => {
+                const added = data.categories.some((c) => sameName(c.name, name));
+                return (
+                  <button
+                    key={name}
+                    type="button"
+                    class="outline"
+                    aria-label={added ? `${name}, added` : `Add ${name}`}
+                    aria-disabled={added ? 'true' : undefined}
+                    onClick={() => { if (!added) void addSuggested(name); }}
+                  >
+                    <Icon name={added ? 'check' : 'plus'} />{name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </section>
 
       {archived.length > 0 && (

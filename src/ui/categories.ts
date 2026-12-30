@@ -1,4 +1,4 @@
-import { PALETTE_SIZE } from '../core/catalog';
+import { PALETTE_SIZE, SUGGESTED_CATEGORIES } from '../core/catalog';
 import type { Category } from '../core/types';
 
 /**
@@ -18,6 +18,11 @@ export function cleanName(text: string): string {
 /** Two names are the same category name when they match ignoring case and surrounding spaces. */
 export function sameName(a: string, b: string): boolean {
   return cleanName(a).toLowerCase() === cleanName(b).toLowerCase();
+}
+
+/** The setup suggestions no category, active or archived, has as its name, in the order setup shows them. */
+export function unusedSuggestions(categories: readonly Category[]): string[] {
+  return SUGGESTED_CATEGORIES.filter((name) => !categories.some((c) => sameName(c.name, name)));
 }
 
 /** The color for a new category: the palette index fewest active categories use, the lowest on a tie. */
