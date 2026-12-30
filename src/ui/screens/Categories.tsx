@@ -48,8 +48,31 @@ export function Categories({ data, actions, attempt, showToast }: {
   const [newText, setNewText] = useState('');
   const [addProblem, setAddProblem] = useState<string | null>(null);
   // The suggestions this visit began with. An added one stays in its place, marked, so the others
-  // never move under a finger and focus stays on the button; the next visit leaves it out.
+  // keep theirs and focus stays on the button; the next visit leaves it out.
   const [suggested] = useState(() => unusedSuggestions(data.categories));
+  // The list above gains a row with every add. The page scrolls by as much, so the suggestions stay
+  // where they are on the screen and the next tap lands where the person saw its button. A page too
+  // short to scroll that far gets the missing room at its end. `was` is read in the render, while
+  // the old layout is still on screen; the stylesheet turns the browser's own scroll anchoring off
+  // on this screen, so the two never add up.
+  const suggestedBox = useRef<HTMLDivElement>(null);
+  const endRoom = useRef<HTMLDivElement>(null);
+  const adding = useRef(0); // adds in flight
+  const was = adding.current > 0 ? suggestedBox.current?.getBoundingClientRect().top : undefined;
+  useLayoutEffect(() => {
+    if (was === undefined || !suggestedBox.current || !endRoom.current) return;
+    const shift = suggestedBox.current.getBoundingClientRect().top - was;
+    if (Math.abs(shift) < 1) return;
+    const target = window.scrollY + shift;
+    const spare = () => document.documentElement.scrollHeight - window.innerHeight - target;
+    if (spare() < 0) {
+      // The screen's minimum height can absorb added room, so add plenty, then take back the excess.
+      const plenty = endRoom.current.offsetHeight + 2 * window.innerHeight;
+      endRoom.current.style.height = `${plenty}px`;
+      endRoom.current.style.height = `${plenty - Math.floor(spare())}px`;
+    }
+    window.scrollTo(0, target);
+  }, [data.categories]);
   const renameField = useRef<HTMLInputElement>(null);
   const newField = useRef<HTMLInputElement>(null);
   // What the fields hold now, read after a write resolves: a field is reset only if its text is
@@ -176,7 +199,10 @@ export function Categories({ data, actions, attempt, showToast }: {
     begin();
     setAddProblem(null);
     // A refusal means the name is in the list by now (a second tap during the write): what was asked for.
+    adding.current += 1;
     await run(null, () => actions.addCategory(name));
+    // After the render the write caused, as in `release`.
+    setTimeout(() => { adding.current -= 1; }, 0);
   };
 
   const openRename = (c: Category) => {
@@ -310,7 +336,7 @@ export function Categories({ data, actions, attempt, showToast }: {
           inputRef={newField}
         />
         {suggested.length > 0 && (
-          <div class="suggested" role="group" aria-labelledby="suggested-title">
+          <div class="suggested" role="group" ref={suggestedBox} aria-labelledby="suggested-title">
             <p id="suggested-title" class="field-label">Suggestions</p>
             <div class="picks">
               {suggested.map((name) => {
@@ -363,6 +389,7 @@ export function Categories({ data, actions, attempt, showToast }: {
           </ul>
         </section>
       )}
+      <div aria-hidden="true" ref={endRoom} />
     </main>
   );
 }

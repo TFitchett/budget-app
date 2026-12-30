@@ -329,14 +329,30 @@ export function useAppData(store: Store): {
   }, [reload]);
 
   // Another copy wrote: re-read the store once the writes in flight here have finished, then tell
-  // the shell which kind of write it was (see `outside`).
+  // the shell which kind of write it was (see `outside`). A copy in the background waits until it is
+  // shown: Android can pause it part way through a read, and the transaction it leaves open would
+  // hold up every write in the copy on screen until it runs again.
   useEffect(() => {
     if (!channel) return;
-    channel.onmessage = (event: MessageEvent) => {
-      const kind = event.data === 'restored' ? 'restored' : 'changed';
+    let missed: 'restored' | 'changed' | null = null;
+    const catchUp = () => {
+      if (!missed || document.visibilityState === 'hidden') return;
+      const kind = missed;
+      missed = null;
       void reload().then(() => tell(kind), () => undefined);
     };
-    return () => channel.close();
+    channel.onmessage = (event: MessageEvent) => {
+      // A restore is the bigger news: a later change does not hide it.
+      if (event.data === 'restored' || !missed) missed = event.data === 'restored' ? 'restored' : 'changed';
+      catchUp();
+    };
+    document.addEventListener('visibilitychange', catchUp);
+    window.addEventListener('pageshow', catchUp);
+    return () => {
+      document.removeEventListener('visibilitychange', catchUp);
+      window.removeEventListener('pageshow', catchUp);
+      channel.close();
+    };
   }, [channel, reload]);
 
   return { data, generation, today, actions, loadFailed, outside };

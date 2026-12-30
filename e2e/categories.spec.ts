@@ -554,3 +554,26 @@ test('the suggestions go away once every one is in use', async ({ page }) => {
   await expect(newField(page)).toBeVisible();
   await expect(suggestions(page)).toHaveCount(0);
 });
+
+for (const height of [640, 780, 1100]) {
+  test(`suggestions keep their place on the screen as the list above grows, at ${height}px tall`, async ({ page }) => {
+    await page.setViewportSize({ width: 402, height });
+    await firstRun(page, '1800', ['Groceries']);
+    await toCategories(page);
+    await suggestions(page).evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    // Where a person saw each one, before the first tap: every tap goes to that spot, as a finger would.
+    const names = ['Dining out', 'Transport', 'Fun', 'Shopping', 'Health', 'Pets'];
+    const spots = [];
+    for (const name of names) {
+      const box = (await suggestion(page, `Add ${name}`).boundingBox())!;
+      spots.push({ name, x: box.x + box.width / 2, y: box.y + box.height / 2 });
+    }
+    for (const { name, x, y } of spots) {
+      await page.touchscreen.tap(x, y);
+      await expect(suggestion(page, `${name}, added`)).toBeVisible();
+      const box = (await suggestion(page, `${name}, added`).boundingBox())!;
+      expect(Math.abs(box.y + box.height / 2 - y), name).toBeLessThanOrEqual(1);
+    }
+    await expect(activeNames(page)).toHaveText(['Groceries', ...names]);
+  });
+}

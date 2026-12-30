@@ -14,7 +14,7 @@ Budget leaves these out on purpose:
 ## Status and address
 
 - **Address:** `https://tfitchett.github.io/budget-app/`
-- **Version:** 1.0.1. To see the version on a phone, tap **Settings** and read **Version** under **About**.
+- **Version:** 1.0.2. To see the version on a phone, tap **Settings** and read **Version** under **About**.
 - **Checked on the Windows PC (2026-12-30):** the build, the unit tests, and end-to-end tests in two test browsers sized as phones: Chromium for the Pixel and WebKit for the iPhone. The end-to-end tests cover offline use, updates, backup export and restore, and the privacy checks.
 - **Checked on a real phone:** installed and set up on the Pixel on 2026-12-30. The install, offline, update and backup sections below describe what the build and the test browsers show, plus what platform documentation says. The other on-device checks are under way on the Pixel, and the iPhone comes next. Steps marked **(not verified)** rest on a platform claim that no primary documentation confirms.
 
