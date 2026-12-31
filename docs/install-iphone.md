@@ -1,6 +1,6 @@
 # Install Budget on your iPhone
 
-Budget tracks your spending against an amount you set for the month, or tracks it with no limit. It runs on your phone only: no account, and nobody else can see what you enter.
+Budget tracks your spending against an amount you set for the month, or tracks it with no limit. It runs on your phone with no account. Nobody else can see what you enter, except expenses you choose to share with a paired phone.
 
 You need Safari and an internet connection for the install. After that the app works offline.
 
@@ -27,7 +27,7 @@ You can change all of this later in **Settings**. To add a category you missed, 
 2. Type the amount.
 3. Tap a category. The expense saves.
 
-To take it back, tap **Undo** within 5 seconds. To fix it later, tap **History**, then the expense. For something you split with someone, enter your own share.
+To take it back, tap **Undo** within 5 seconds. To fix it later, tap **History**, then the expense. For something you split with a paired phone, tap **Shared** first and enter the whole amount.
 
 ## Make your first backup
 

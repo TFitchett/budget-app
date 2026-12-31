@@ -69,7 +69,7 @@ export type AmountForm = ReturnType<typeof useAmountForm>;
  * the date and note chips, the failure line, the keypad and the actions under it. The expense sheet
  * puts its hint and category tiles above the keypad; the sweep sheet has neither.
  */
-export function AmountSheet({ form, variant, title, today, hint, onClose, children, actions }: {
+export function AmountSheet({ form, variant, title, today, hint, hintSpoken, under, onEscape, onClose, children, actions }: {
   form: AmountForm;
   /** Classes after `sheet amountsheet`: the kind and the mode, such as `expense add` or `sweep edit`. */
   variant: string;
@@ -77,6 +77,12 @@ export function AmountSheet({ form, variant, title, today, hint, onClose, childr
   today: LocalDate;
   /** A line over `children`, hidden from screen readers, which hear the same words as the group's name. */
   hint?: string;
+  /** The hint says something the group's name does not, so screen readers get it too, as it changes. */
+  hintSpoken?: boolean;
+  /** Under the date and note chips. */
+  under?: ComponentChildren;
+  /** Offered Escape before the sheet itself; true when it closed something. */
+  onEscape?: () => boolean;
   onClose: () => void;
   /** Between the hint and the keypad. */
   children?: ComponentChildren;
@@ -88,7 +94,7 @@ export function AmountSheet({ form, variant, title, today, hint, onClose, childr
     onClose,
     // Escape closes the date choices or the note field first, then the sheet.
     onEscape: () => {
-      if (!options.open) return false;
+      if (!options.open) return onEscape?.() ?? false;
       options.close();
       return true;
     },
@@ -123,12 +129,13 @@ export function AmountSheet({ form, variant, title, today, hint, onClose, childr
             <span class="value" data-testid="sheet-amount">{shown}</span>
           </p>
           <DateNoteChips options={options} today={today} date={form.date} note={form.note} onDate={form.setDate} onNote={form.setNote} />
+          {under}
         </div>
 
         {form.failed ? (
           <p key="failed" class="hint error" role="alert"><Icon name="warning" />{form.failed}</p>
         ) : hint ? (
-          <p key="hint" class="hint" aria-hidden="true">{hint}</p>
+          <p key="hint" class="hint" aria-hidden={hintSpoken ? undefined : 'true'} aria-live={hintSpoken ? 'polite' : undefined}>{hint}</p>
         ) : null}
         {children}
 

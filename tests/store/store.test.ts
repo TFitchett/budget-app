@@ -119,7 +119,7 @@ it('replaceAll stamps a fresh generation, which load reads and loadAll leaves ou
   expect(typeof first).toBe('string');
   expect(second).not.toBe(first);
   const loaded = await store.load();
-  expect(loaded).toEqual({ data: sample, generation: second });
+  expect(loaded).toEqual({ data: sample, generation: second, link: null });
   expect(await store.loadAll()).toEqual(sample);
   expect(Object.keys(loaded.data.settings).sort()).toEqual(['bucketChanges', 'lastBackupAt', 'setupDone']);
 });
@@ -216,7 +216,7 @@ it('a guarded putCategories writes nothing and leaks no rejection when one recor
 it('a replaceAll guarded with no generation lands on a database never set up', async () => {
   const store = await openStore(fresh());
   const generation = await store.replaceAll(sample, { generation: null });
-  expect(await store.load()).toEqual({ data: sample, generation });
+  expect(await store.load()).toEqual({ data: sample, generation, link: null });
 });
 
 it('a replaceAll guarded with no generation is refused once the database is set up, and writes nothing', async () => {
@@ -224,5 +224,5 @@ it('a replaceAll guarded with no generation is refused once the database is set 
   const other = { ...sample, categories: [{ id: 'c9', name: 'Other', colorIndex: 1, order: 0, archived: false }], expenses: [] };
   await expect(store.replaceAll(other, { generation: null })).rejects.toBeInstanceOf(StaleWrite);
   await new Promise((r) => setTimeout(r, 20)); // let any orphaned rejection surface
-  expect(await store.load()).toEqual({ data: sample, generation });
+  expect(await store.load()).toEqual({ data: sample, generation, link: null });
 });

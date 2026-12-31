@@ -135,7 +135,7 @@ test('the screen shows the backup age, the storage line and three cards in order
   await expect(main(page).getByRole('button', { name: 'Back to Settings' })).toBeVisible();
   await expect(main(page).locator('section > h2')).toHaveText(['Export', 'Restore']);
   await expect(main(page).getByText('Last backup 12 days ago')).toBeVisible();
-  await expect(main(page).getByText('Your budget lives only on this phone. A backup file is the only copy anywhere else.')).toBeVisible();
+  await expect(main(page).getByText('Only this phone holds your whole budget. A backup file is the only full copy anywhere else.')).toBeVisible();
   await expect(main(page).getByText('A CSV opens in a spreadsheet. It cannot be restored into the app.')).toBeVisible();
   for (const control of await main(page).getByRole('button').all()) {
     const box = (await control.boundingBox())!;

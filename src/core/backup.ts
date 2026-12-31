@@ -1,6 +1,7 @@
 import { PALETTE_SIZE } from './catalog';
 import { isValidLocalDate } from './dates';
 import { MAX_CENTS } from './money';
+import { checkBook } from './shared';
 import type { AppData, BackupFile, BucketChange, Category, Expense, LocalDate, Sweep } from './types';
 
 export interface BackupSummary { expenses: number; sweeps: number; categories: number; firstDate: LocalDate | null; lastDate: LocalDate | null; exportedAt: string }
@@ -17,7 +18,11 @@ const damaged = (problem: string): never => {
 };
 
 export function buildBackup(data: AppData, exportedAtIso: string): BackupFile {
-  return { app: 'budget-app', schemaVersion: 1, exportedAt: exportedAtIso, ...data };
+  const { shared, ...rest } = data;
+  return {
+    app: 'budget-app', schemaVersion: 1, exportedAt: exportedAtIso, ...rest,
+    ...(shared ? { shared: { me: shared.me, entries: shared.items.map((i) => i.entry) } } : {}),
+  };
 }
 
 // Restore validator. Every field in types.ts must be listed in these checks,
@@ -117,10 +122,11 @@ export function parseBackup(text: string): ParseResult {
     const expenses = checkExpenses(root.expenses, new Set(categories.map((c) => c.id)));
     const sweeps = checkSweeps(root.sweeps);
     const settings = checkSettings(root.settings);
+    const shared = root.shared === undefined ? undefined : checkBook(root.shared) ?? damaged('the shared expenses are invalid.');
     // Checked last so every store problem reports its own field first.
     const exportedAt = root.exportedAt;
     if (typeof exportedAt !== 'string' || !Number.isFinite(Date.parse(exportedAt))) return damaged('the export time is missing or invalid.');
-    const backup: BackupFile = { app: 'budget-app', schemaVersion: 1, exportedAt, categories, expenses, sweeps, settings };
+    const backup: BackupFile = { app: 'budget-app', schemaVersion: 1, exportedAt, categories, expenses, sweeps, settings, ...(shared ? { shared: { me: shared.me, entries: shared.items.map((i) => i.entry) } } : {}) };
     const dates = expenses.map((e) => e.date).sort();
     const summary: BackupSummary = {
       expenses: expenses.length,

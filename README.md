@@ -6,15 +6,15 @@ Budget tracks one person's spending against a monthly bucket. You set the bucket
 
 Budget leaves these out on purpose:
 
-- No account and no server. Your budget lives in the phone's browser storage for the app's address. The address serves the app's code only.
-- No sync. Two installs never talk to each other.
+- No account. Your budget lives in the phone's browser storage for the app's address. The address serves the app's code only.
+- No sync of a whole budget. Two phones can share the expenses you mark as shared, encrypted, and nothing else.
 - No bank or card link. You type each expense.
 - No AI. The app makes no AI call and contains no code that could.
 
 ## Status and address
 
 - **Address:** `https://tfitchett.github.io/budget-app/`
-- **Version:** 1.1.0. To see the version on a phone, tap **Settings** and read **Version** under **About**.
+- **Version:** 1.2.0. To see the version on a phone, tap **Settings** and read **Version** under **About**.
 - **Checked on the Windows PC (2026-12-30):** the build, the unit tests, and end-to-end tests in two test browsers sized as phones: Chromium for the Pixel and WebKit for the iPhone. The end-to-end tests cover offline use, updates, backup export and restore, and the privacy checks.
 - **Checked on a real phone:** installed and set up on the Pixel on 2026-12-30. The install, offline, update and backup sections below describe what the build and the test browsers show, plus what platform documentation says. The other on-device checks are under way on the Pixel, and the iPhone comes next. Steps marked **(not verified)** rest on a platform claim that no primary documentation confirms.
 
@@ -59,14 +59,43 @@ If copying fails, the app shows the text under **Backup text to copy**, already 
 ## Daily use
 
 - **Log an expense:** tap the raised plus button in the tab bar (**Add expense**), type the amount, and tap a category. The expense saves at once, and **Undo** shows for 5 seconds. For another day or a note, tap **Today** or **Add note** before the category.
+- **Share an expense:** set up [shared expenses](#shared-expenses) once. Then tap **Shared** on the expense sheet before the category, and enter the whole amount.
 - **Fix or delete an expense:** tap **History**, tap the expense, then change it and tap **Save changes**, or tap **Delete**. A refund is an edit or a delete of the original expense.
 - **Log a savings sweep:** on Home, tap the **Savings** card, then **Add sweep**. Type the amount and tap **Save sweep**.
 - **Change the bucket:** tap **Settings**, type the new **Monthly bucket** and tap **Save bucket**. The change applies to this month and later months. To track without a limit, tap **Stop using a bucket**.
 - **Change categories:** tap **Settings**, then **Categories**. Tap a name to rename it (**Save name**) or **Archive** it, use the arrows to reorder, and add one under **New category** or with one tap under **Suggestions**. To use an archived category again, tap **Restore** beside it.
 
+## Shared expenses
+
+Two phones can split expenses. Each budget counts only its owner's share, and both phones show who owes whom. This part needs a sync server, and the app goes on working without it.
+
+### Pair the phones
+
+1. On the first phone, tap **Settings**, then **Shared expenses**. Enter both names and tap **Create a pairing code**.
+2. Tap **Show pairing code**. Keep the code in a password manager.
+3. On the second phone, open the app from its Home Screen icon and go to the same screen. Enter the code under **Join the other phone**, tap **Connect**, and tap the name of the phone's owner.
+4. On each phone, tap **Turn on notifications**, then allow them. On an iPhone this works only in the app opened from its icon. If someone taps **Don't Allow**, only the phone's own settings can change it.
+
+### Use it
+
+- **Add:** tap the plus button on the **Shared** tab, or tap **Shared** on any new expense. Enter the whole amount. Tap **You paid** to change who paid, and **50/50** to change the split by percent or dollars. Then tap a category. The payer takes an odd cent.
+- **On the other phone:** the expense arrives in the category with the same name, and the app adds that category if it is missing. A category you change stays changed on your phone only.
+- **Edit or delete:** either person can, from **Shared** or **History**, and both phones follow. If both edit the same expense before syncing, the last edit to reach the server wins.
+- **Pay off:** tap **Mark as paid off**. For part of the balance, change the amount first. This records a payment you made elsewhere. It moves no money and counts in neither budget.
+
+A phone syncs when the app opens, returns to the front or reconnects, and after each change. Without a connection, changes wait on the phone.
+
+### Lost phones and backups
+
+- A backup includes the shared expenses and leaves out the pairing code.
+- A restore on a paired phone keeps its pairing and its shared expenses.
+- On a new phone, restore the backup, then join with the code.
+- **Stop sharing on this phone** keeps every expense and stops syncing. The code joins again, and sends any change made to a shared expense meanwhile.
+- If both phones lose the code, empty the server with the command in `server/wrangler.jsonc`, then pair again. Each phone keeps its shared expenses and sends them to the new pair.
+
 ## Back up and restore
 
-Your budget lives only on the phone. A backup file is the only copy anywhere else.
+Only the phone holds your whole budget. A backup file is the only full copy anywhere else.
 
 ### Export a backup
 
@@ -134,19 +163,22 @@ The banner appears once the new version has downloaded. If it does not appear, c
 
 ## Privacy
 
-Every expense, sweep, category and bucket stays in the phone's storage for the app's address. Data leaves the phone only through an export you start: **Export backup**, **Export CSV** or **Copy backup as text**.
+Every personal expense, sweep, category and bucket stays in the phone's storage for the app's address. That data leaves the phone only through an export you start: **Export backup**, **Export CSV** or **Copy backup as text**.
+
+Once you pair two phones, these also leave the phone: each shared expense with its note, date, category name and shares, each payoff, and the two names. The phone encrypts them first, with a key made from the pairing code. The server gets neither the code nor the key. It can see when a phone syncs, how much it sends and its internet address. Apple or Google delivers each notification, also encrypted, and can see that one was sent. A phone that never pairs contacts only the app's own address.
 
 Three checks back this up:
 
-- **Code scan** (`npm run check:no-ai`): reads the source and the build and fails on any known way of reaching the network, any AI service name, and any outside address.
-- **Content security policy** (`npm run e2e -- csp`): the build writes a rule into the page that makes the phone's browser refuse anything from another address while the app is open, and the test proves the browser enforces it.
-- **Runtime capture** (`npm run e2e -- network worker offline`): records every request in a full test session in Chromium and WebKit and fails unless each one is a plain request for the app's own files.
+- **Code scan** (`npm run check:no-ai`): reads the source and the build and fails on any known way of reaching the network, any AI service name, and any outside address other than the sync server's.
+- **Content security policy** (`npm run e2e -- csp`): the build writes a rule into the page that makes the phone's browser refuse anything from another address, except calls to the sync server, while the app is open, and the test proves the browser enforces it.
+- **Runtime capture** (`npm run e2e -- network worker offline`): records every request in a full test session in Chromium and WebKit and fails unless each one is a plain request for the app's own files. `shared` does the same for a paired session, which may also contact the sync server, and checks that what it sends holds no readable name, note or amount.
 
-The checks show that the code contains no known route off the phone and that the page cannot reach another site. They cannot prove that no data leaves: code written to hide from the scan could send data to the app's own address on a path the test session does not take, and only a manual capture on the phone watches the real device. [`docs/privacy-checks.md`](docs/privacy-checks.md) says what each check proves and misses, and how to run the manual capture on each phone.
+The checks show that the code contains no known route off the phone and that the page cannot reach another site apart from the sync server. They cannot prove that no data leaves: code written to hide from the scan could send data to the app's own address on a path the test session does not take, and only a manual capture on the phone watches the real device. [`docs/privacy-checks.md`](docs/privacy-checks.md) says what each check proves and misses, and how to run the manual capture on each phone.
 
 ## Known limits
 
-- The app has no category limits, recurring bills, income, reminders, widget, app lock or split feature. For a shared purchase, type your own share.
+- The app has no category limits, recurring bills, income, reminders, widget or app lock.
+- Shared expenses work between two phones only.
 - Money is in US dollars only.
 - One open copy of the app at a time is the supported way to use it. The app guards against two open copies, such as the installed app and a browser tab, writing over each other, and says so when another window replaced the budget from a backup.
 - Exporting a file from the installed iPhone app is the least-documented path. No primary source covers the share sheet or a download inside an iPhone Home Screen web app. The first iPhone check tests it, and **Copy backup as text** is the fallback.
@@ -182,14 +214,16 @@ Run every command from the project folder.
 ### Layout
 
 - `src/core/`: pure functions for money, month math, bucket lookup, shares, savings sums, keypad input, and backup encode and check. Nothing here touches the browser; callers pass today's date in.
+- `src/shared/`: shared expenses: the pairing code, encryption, the shared book, sync and notifications. `config.ts` names the server.
+- `server/`: the sync server, a Cloudflare Worker with a D1 database. `wrangler.jsonc` lists the commands that set it up.
 - `src/store/`: IndexedDB reads and writes for the four stores (expenses, sweeps, categories, settings), and the all-or-nothing restore.
 - `src/ui/`: the Preact app shell, `screens/`, `components/` and `styles.css`.
-- `tests/`: Vitest unit tests, by layer (`core`, `store`, `ui`).
+- `tests/`: Vitest unit tests, by layer (`core`, `store`, `shared`, `server`, `ui`).
 - `e2e/`: Playwright tests, plus `worker.snapshot.txt`, the reviewed copy of the service worker.
 - `scripts/`: `check-no-ai.mjs`, the code scan.
 - `design/build/`: the captures from `npm run shots`. They stay out of the public repository.
 - `docs/`: `privacy-checks.md` and `install-iphone.md`.
-- `public/`: the icon source and the generated icons.
+- `public/`: the icon source, the generated icons, and `push-sw.js`, the notification code the service worker imports.
 
 ### Rules that hold everywhere
 

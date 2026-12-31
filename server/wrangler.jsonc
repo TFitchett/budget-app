@@ -1,0 +1,17 @@
+// The sync server for shared expenses. From the repository's root:
+//   npx wrangler@4.177.0 d1 create budget-sync --config server/wrangler.jsonc
+//   npx wrangler@4.177.0 d1 execute budget-sync --remote --file server/schema.sql --config server/wrangler.jsonc
+//   npx wrangler@4.177.0 secret put VAPID_KEY --config server/wrangler.jsonc
+//   npx wrangler@4.177.0 deploy --config server/wrangler.jsonc
+// To empty it for a new pair (the phones keep their own copies):
+//   npx wrangler@4.177.0 d1 execute budget-sync --remote --command "DELETE FROM pair; DELETE FROM records; DELETE FROM applied; DELETE FROM devices" --config server/wrangler.jsonc
+{
+  "name": "budget-sync",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "vars": { "ALLOWED_ORIGIN": "https://tfitchett.github.io", "VAPID_SUBJECT": "https://tfitchett.github.io/budget-app/" },
+  "d1_databases": [{ "binding": "DB", "database_name": "budget-sync", "database_id": "d5c49efd-efac-46b8-96bc-14bcb794d58e" }]
+}

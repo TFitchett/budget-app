@@ -5,6 +5,7 @@ import { bucketFor } from '../../core/budget';
 import { monthOf } from '../../core/dates';
 import { centsToKeypad } from '../../core/keypad';
 import { formatCents, parseAmount } from '../../core/money';
+import { namesOf, type SharedBook } from '../../core/shared';
 import type { AppData, LocalDate } from '../../core/types';
 import { BucketField, bucketProblem } from '../components/BucketField';
 import { Icon } from '../components/Icon';
@@ -17,8 +18,10 @@ import type { Actions, Undo } from '../useAppData';
  * Settings: the monthly bucket (or none, saved as 0), rows that open Categories and Backup, and About. A bucket edit
  * applies to the current month and later ones; earlier months keep theirs.
  */
-export function Settings({ data, today, actions, attempt, showToast }: {
+export function Settings({ data, book, today, actions, attempt, showToast }: {
   data: AppData;
+  /** The shared book while this phone has a pair. */
+  book: SharedBook | null;
   today: LocalDate;
   actions: Actions;
   attempt: Attempt;
@@ -107,12 +110,21 @@ export function Settings({ data, today, actions, attempt, showToast }: {
         <Icon name="chevron-right" class="chev" />
       </a>
 
+      <a class="card link" href="#/sharing" onClick={openWithBack('sharing')}>
+        <span class="badge"><Icon name="shared" /></span>
+        <div class="text">
+          <h2>Shared expenses</h2>
+          <p class="sub">{book ? `Sharing with ${namesOf(book).other}` : 'Not set up'}</p>
+        </div>
+        <Icon name="chevron-right" class="chev" />
+      </a>
+
       <section class="card about" aria-labelledby="about-title">
         <h2 id="about-title">About</h2>
         <dl>
           <div><dt>Version</dt><dd>{version}</dd></div>
         </dl>
-        <p class="help">Everything stays on this phone.</p>
+        <p class="help">{book ? 'Shared expenses sync with the other phone, encrypted. Everything else stays on this phone.' : 'Everything stays on this phone.'}</p>
       </section>
     </main>
   );

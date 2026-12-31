@@ -3,6 +3,8 @@ import { setBucket as stampBucket } from '../core/budget';
 import { addMonths, monthOf, toLocalDate } from '../core/dates';
 import type { AppData, Category, Cents, Expense, LocalDate, Sweep } from '../core/types';
 import { MissingCategory, StaleWrite, type Guard, type Store } from '../store/store';
+import { sharedActions, type SharedActions } from '../shared/actions';
+import type { Link } from '../shared/book';
 import { nextColorIndex } from './categories';
 import { upsert, without } from './records';
 import { settingsActions, type SettingsActions } from './settingsActions';
@@ -26,6 +28,8 @@ export class RecordGone extends Error {
 
 /** Every write the screens make. The bucket and category actions live in `settingsActions.ts`. */
 export interface Actions extends SettingsActions {
+  /** Everything the shared expenses write. See `shared/actions.ts`. */
+  shared: SharedActions;
   completeSetup(bucketCents: Cents, categoryNames: string[]): Promise<void>;
   addExpense(input: { amountCents: Cents; categoryId: string; date: LocalDate; note: string }): Promise<Written<Expense>>;
   /**
@@ -93,6 +97,8 @@ export function useAppData(store: Store): {
   loadFailed: boolean;
   /** The generation `data` belongs to, rendered with it: an export passes it back to `markBackedUp`. */
   generation: string | null;
+  /** This phone's pairing, or null while it shares with no one. */
+  link: Link | null;
   /** The latest change from outside this copy, once this copy has re-read the store; null until one. */
   outside: OutsideChange | null;
 } {
@@ -102,6 +108,12 @@ export function useAppData(store: Store): {
   const [outside, setOutside] = useState<OutsideChange | null>(null);
   // Actions read the latest values through refs, so two actions in a row never see stale data.
   const dataRef = useRef<AppData | null>(null);
+  const linkRef = useRef<Link | null>(null);
+  const [link, setLink] = useState<Link | null>(null);
+  const setLinkBoth = (next: Link | null) => {
+    linkRef.current = next;
+    setLink(next);
+  };
   const todayRef = useRef<LocalDate>(today);
   todayRef.current = today;
   // The generation of the data in memory; every write passes it to the store as its guard.
@@ -157,12 +169,14 @@ export function useAppData(store: Store): {
     };
 
     /** Reads everything from the store into memory, on the chain, so it lands between writes. */
-    const reload = () => queue(async () => {
-      const { data: loaded, generation } = await store.load();
+    const read = async () => {
+      const { data: loaded, generation, link: stored } = await store.load();
       setGenerationBoth(generation);
+      setLinkBoth(stored);
       dataRef.current = loaded;
       setData(loaded);
-    });
+    };
+    const reload = () => queue(read);
 
     // Two open copies of the app (the installed app and a browser tab, on the Pixel) share one
     // store. After each write this copy commits, it tells the others: `restored` after a restore,
@@ -173,14 +187,15 @@ export function useAppData(store: Store): {
      * Queues a write. `message` is what the other copies hear once it commits. `onStale` is what the
      * shell is told when the store refuses it as stale: `stale` by default (the shell says the
      * change was not saved); the export mark passes `restored`, since its caller says what happened.
+     * `news`, given the result, says whether the other copies need to hear of it at all.
      */
     const serial = <T>(
       work: () => Promise<T>,
-      { message = 'changed', onStale = 'stale' }: { message?: 'changed' | 'restored'; onStale?: OutsideChange['kind'] } = {},
+      { message = 'changed', onStale = 'stale', news }: { message?: 'changed' | 'restored'; onStale?: OutsideChange['kind']; news?: (result: T) => boolean } = {},
     ): Promise<T> => queue(async () => {
       try {
         const result = await work();
-        channel?.postMessage(message);
+        if (!news || news(result)) channel?.postMessage(message);
         return result;
       } catch (error) {
         // The store refused the write: a restore elsewhere replaced the data, or a category is gone.
@@ -297,6 +312,18 @@ export function useAppData(store: Store): {
       }),
 
       ...settingsActions({ store, serial, current, edit, today: () => todayRef.current, guard }),
+      shared: sharedActions({
+        store,
+        // A sync refused because of a restore elsewhere lost nothing the person typed.
+        serial: (work, options) => serial(work, { news: options?.news, onStale: options?.quiet ? 'restored' : 'stale' }),
+        current,
+        adopt: (change, next) => {
+          edit(change);
+          if (next !== undefined) setLinkBoth(next);
+        },
+        link: () => linkRef.current,
+        guard,
+      }),
       markBackedUp: (builtFrom) => serial(async () => {
         // Only the date changes, on the settings as stored: a bucket set in another window stays.
         const settings = await store.updateSettings((stored) => ({ ...stored, lastBackupAt: todayRef.current }), { generation: builtFrom });
@@ -305,6 +332,9 @@ export function useAppData(store: Store): {
       restore: (next) => serial(async () => {
         setGenerationBoth(await store.replaceAll(next));
         commit(next);
+        // Read back: a paired phone keeps its pairing and its own shared book. The restore itself has
+        // landed, so a failed read is not a failed restore.
+        await read().catch(() => undefined);
       }, { message: 'restored' }),
 
       settled: async () => {
@@ -355,5 +385,5 @@ export function useAppData(store: Store): {
     };
   }, [channel, reload]);
 
-  return { data, generation, today, actions, loadFailed, outside };
+  return { data, generation, link, today, actions, loadFailed, outside };
 }

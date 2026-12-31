@@ -1,5 +1,6 @@
 import { devices, expect, test, type Page } from '@playwright/test';
 import { firstRun, open, seed, typeAmount, type SeedExpense, type SeedInput } from './helpers';
+import { createPair, openSharing, syncServer, tab } from './sync-server';
 import { twoVersions } from './versions';
 
 /**
@@ -436,5 +437,42 @@ test.describe('@shots', () => {
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await shoot(page, 'backup-review', { small: true });
   });
-});
 
+  test('shared expenses', async ({ page, context }) => {
+    await syncServer().attach(context);
+    await firstRun(page, '1800', ['Groceries', 'Dining out', 'Transport', 'Fun', 'Shopping', 'Health', 'Pets']);
+    await openSharing(page);
+    await shoot(page, 'sharing-start');
+    await page.getByRole('navigation').getByRole('link', { name: 'Home' }).click();
+    await createPair(page);
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await shoot(page, 'sharing-paired');
+    const add = async (amount: string, category: string, note: string, change?: () => Promise<void>) => {
+      await tab(page, 'Shared');
+      await page.getByRole('button', { name: 'Add expense' }).click();
+      await typeAmount(page, amount);
+      await page.getByRole('button', { name: 'Add note' }).click();
+      await page.getByLabel('Note').fill(note);
+      await page.keyboard.press('Enter');
+      await change?.();
+      await sheet(page).getByRole('button', { name: category, exact: true }).click();
+      await expect(sheet(page)).toHaveCount(0);
+    };
+    await add('142.37', 'Groceries', 'Power bill', async () => {
+      await shoot(page, 'shared-add', { small: true });
+      await sheet(page).getByRole('button', { name: /^Split/ }).click();
+      await page.getByLabel('Your share in percent').fill('60');
+      await shoot(page, 'shared-split', { small: true });
+      await page.keyboard.press('Enter');
+    });
+    await add('80', 'Dining out', 'Dinner', async () => { await sheet(page).getByRole('button', { name: /^Paid by/ }).click(); });
+    await page.getByRole('button', { name: 'Mark as paid off' }).click();
+    await shoot(page, 'shared-payoff');
+    await sheet(page).getByRole('button', { name: /as paid$/ }).click();
+    await add('36.5', 'Fun', 'Movie tickets');
+    await expect(toast(page)).toHaveCount(0, { timeout: 8000 });
+    await shoot(page, 'shared-list', { small: true });
+    await page.locator('[data-shared]').filter({ hasText: 'Power bill' }).click();
+    await shoot(page, 'shared-edit', { small: true });
+  });
+});

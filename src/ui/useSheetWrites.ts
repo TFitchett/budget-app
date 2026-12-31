@@ -1,5 +1,8 @@
 import { useLayoutEffect, useRef } from 'preact/hooks';
+import { balanceOf, otherOf, sameEntry, shareOf, type SharedEntry } from '../core/shared';
 import type { AppData, Expense, LocalDate, Sweep } from '../core/types';
+import { SharedGone } from '../shared/actions';
+import { payoffDeleted, payoffSaved, payoffUpdated, sharedDeleted, sharedSaved, sharedUpdated } from '../shared/words';
 import type { AmountFields, SaveResult } from './components/AmountSheet';
 import type { EntryDraft } from './components/EntrySheet';
 import { REPLACED_ELSEWHERE, UNDO_FAILED, type Attempt } from './components/Toast';
@@ -10,6 +13,7 @@ import { focusRow, type RowKind, type useSheetRoute } from './useSheetRoute';
 
 export const ENTRY_GONE = 'That expense was deleted.';
 export const SWEEP_GONE = 'That sweep was deleted.';
+export const SHARED_GONE = 'That shared entry was deleted.';
 /** The sheet's line when its category left the store (another window) before the save landed. */
 export const CATEGORY_GONE = 'That category was removed in another window. Pick another.';
 
@@ -28,7 +32,7 @@ export function changedFields<T extends object>(initial: T, draft: T): Partial<T
 type Sheet = ReturnType<typeof useSheetRoute>;
 type RowTarget = { kind: RowKind; id?: string };
 /** What a finished write reports: its toast, the row its Undo returns focus to, and the write's result. */
-interface Done<T> { written: Written<T>; text: string; row: RowTarget; list: 'expenses' | 'sweeps'; removed?: boolean }
+interface Done<T> { written: Written<T>; text: string; row: RowTarget; list: 'expenses' | 'sweeps' | 'shared'; removed?: boolean }
 
 /**
  * The sheets' writes: add, edit and delete, for expenses and sweeps. Each runs on the write chain.
@@ -70,7 +74,7 @@ export function useSheetWrites({ data, today, actions, sheet, attempt }: {
   };
 
   /** Runs one write for the open sheet and settles the sheet with its toast. */
-  const run = async <T extends Expense | Sweep>(write: () => Promise<Done<T>>, gone: string): Promise<SaveResult> => {
+  const run = async <T extends Expense | Sweep | SharedEntry>(write: () => Promise<Done<T>>, gone: string): Promise<SaveResult> => {
     const opened = sheet.opened();
     try {
       const { written, text, row, list, removed } = await write();
@@ -78,7 +82,11 @@ export function useSheetWrites({ data, today, actions, sheet, attempt }: {
       // The Undo stays while the record is as this write left it: the same object in memory, or
       // still absent after a delete.
       const current = () => {
-        const now = (latest.current?.[list] as (Expense | Sweep)[] | undefined)?.find((x) => x.id === id);
+        // A deleted shared entry stays in the book, marked as deleted, so it is looked up like any other.
+        const records: readonly { id: string }[] | undefined = list === 'shared' ? latest.current?.shared?.items.map((i) => i.entry) : latest.current?.[list];
+        const now = records?.find((x) => x.id === id);
+        // A sync re-reads the book, so a shared entry is compared by what it says.
+        if (list === 'shared') return !!now && sameEntry(now as SharedEntry, written.record as SharedEntry);
         return removed ? !now : now === written.record;
       };
       sheet.settle(opened, { text, undo: undoing(written.undo, row), current });
@@ -88,13 +96,19 @@ export function useSheetWrites({ data, today, actions, sheet, attempt }: {
       if (error instanceof MissingCategory) return CATEGORY_GONE;
       // A restore in another window replaced the data: the shell closes this sheet and says so.
       if (error instanceof StaleWrite) return REPLACED_ELSEWHERE;
-      if (!(error instanceof RecordGone)) return false;
+      if (!(error instanceof RecordGone || error instanceof SharedGone)) return false;
       sheet.settle(opened, { text: gone });
       return true;
     }
   };
 
-  const saveNew = (draft: EntryDraft) => run(async () => {
+  const saveNew = ({ shared, ...draft }: EntryDraft) => shared ? run(async () => {
+    const { categoryId, amountCents, ...rest } = draft;
+    const written = await actions.shared.addShared({ ...rest, totalCents: amountCents, ...shared }, categoryId);
+    const e = written.record;
+    const mine = e.kind === 'expense' && latest.current?.shared ? shareOf(e, latest.current.shared.me) : 0;
+    return { written, list: 'shared', row: { kind: 'shared-edit' }, text: sharedSaved(mine, amountCents, categoryName(categoryId)) };
+  }, SHARED_GONE) : run(async () => {
     const written = await actions.addExpense(draft);
     const e = written.record;
     return { written, list: 'expenses', row: { kind: 'edit' }, text: savedMessage(e.amountCents, categoryName(e.categoryId), e.date, today) };
@@ -148,5 +162,49 @@ export function useSheetWrites({ data, today, actions, sheet, attempt }: {
     }, SWEEP_GONE);
   };
 
-  return { saveNew, saveEdit, deleteEditing, saveSweep, saveSweepEdit, deleteSweep };
+  const saveShared = (draft: EntryDraft) => {
+    const original = sheet.sharedEntry;
+    if (original?.kind !== 'expense' || !draft.shared) return Promise.resolve(false);
+    const { categoryId, amountCents, date, note, shared } = draft;
+    const { totalCents, aCents, bCents, paidBy } = original;
+    const changes = changedFields(
+      { totalCents, aCents, bCents, paidBy, date: original.date, note: original.note },
+      { totalCents: amountCents, ...shared, date, note },
+    );
+    // The total and its shares must agree, so a change to one sends all three.
+    const money = 'totalCents' in changes || 'aCents' in changes || 'bCents' in changes;
+    return run(async () => {
+      const written = await actions.shared.patchShared(original.id, { ...changes, ...(money ? { totalCents: amountCents, aCents: shared.aCents, bCents: shared.bCents } : {}) }, categoryId || undefined);
+      return { written, list: 'shared', row: { kind: 'shared-edit', id: original.id }, text: sharedUpdated(amountCents) };
+    }, SHARED_GONE);
+  };
+
+  const savePayoff = (fields: AmountFields) => {
+    const book = data?.shared;
+    if (!book) return Promise.resolve(false);
+    const from = balanceOf(book) > 0 ? otherOf(book.me) : book.me;
+    return run(async () => {
+      const written = await actions.shared.addPayoff({ ...fields, from });
+      return { written, list: 'shared', row: { kind: 'shared-edit' }, text: payoffSaved(fields.amountCents) };
+    }, SHARED_GONE);
+  };
+  const savePayoffEdit = (fields: AmountFields) => {
+    const original = sheet.sharedEntry;
+    if (original?.kind !== 'payoff') return Promise.resolve(false);
+    const { amountCents, date, note } = original;
+    return run(async () => {
+      const written = await actions.shared.patchPayoff(original.id, changedFields({ amountCents, date, note }, fields));
+      return { written, list: 'shared', row: { kind: 'shared-edit', id: original.id }, text: payoffUpdated(fields.amountCents) };
+    }, SHARED_GONE);
+  };
+  const deleteShared = () => {
+    const original = sheet.sharedEntry;
+    if (!original) return Promise.resolve(false);
+    return run(async () => {
+      const written = await actions.shared.removeEntry(original.id);
+      return { written, list: 'shared', row: { kind: 'shared-edit', id: original.id }, text: original.kind === 'payoff' ? payoffDeleted(original.amountCents) : sharedDeleted(original.totalCents) };
+    }, SHARED_GONE);
+  };
+
+  return { saveNew, saveEdit, deleteEditing, saveSweep, saveSweepEdit, deleteSweep, saveShared, savePayoff, savePayoffEdit, deleteShared };
 }

@@ -19,8 +19,9 @@
 //    import of anything but a relative path, computed access on a global object, a global object
 //    held in a variable, atob, eval, a navigation away from the app, window.open,
 //    RTCPeerConnection, WebTransport, a worker, an @import, a CSS url() to another address, or a
-//    link that preconnects, prefetches or preloads another address. Comments are removed before
-//    these rules run, so a comment that names one of them is not a failure;
+//    link that preconnects, prefetches or preloads another address. The one exception is the call
+//    to the sync server in src/shared/api.ts. Comments are removed before these rules run, so a
+//    comment that names one of them is not a failure;
 // 2. the source or the build names an AI service;
 // 3. the source or the build carries an address (http, https, ws, wss or protocol-relative) outside
 //    a short allowlist of names that are never requested. The service worker and the workbox
@@ -42,13 +43,24 @@ const ALLOWED_ADDRESSES = [
   { pattern: /^https:\/\/bit\.ly\/wb-precache$/, from: 'documentation link in a workbox-precaching warning' },
 ];
 
+// The app's one outside address: the sync server for shared expenses, which gets only ciphertext
+// (src/shared/seal.ts). It is read from the app's own configuration, so no second one can slip in.
+const SYNC_SERVER = /SYNC_SERVER: string = '(https:\/\/[a-z0-9.-]+)'/.exec(readFileSync('src/shared/config.ts', 'utf8'))?.[1];
+if (!SYNC_SERVER) throw new Error('check-no-ai: src/shared/config.ts names no SYNC_SERVER');
+ALLOWED_ADDRESSES.push({ pattern: new RegExp(`^${SYNC_SERVER.replace(/\./g, '\\.')}[;,]?$`), from: 'the sync server for shared expenses, src/shared/config.ts' });
+
 const GLOBAL = '(?:window|globalThis|self)';
 const SOURCE_RULES_NAVIGATION = /\blocation\s*=(?!=)|\blocation\.(href|assign|replace)\b|\bwindow\.open\b|\b(globalThis|self)\.open\b|(?<![.\w])open\s*\(/;
 
 // Line rules for the source, tested on each line with comments removed. A rule's `allow` names the
 // app's own uses of an otherwise forbidden form; a match it allows is listed, not failed.
 const SOURCE_RULES = [
-  { name: 'network API', test: /\b(fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|importScripts)\b/ },
+  {
+    name: 'network API',
+    test: /\b(fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|importScripts)\b/,
+    // src/shared/api.ts: the one call, to the sync server.
+    allow: (line, _text, name) => (name === 'src/shared/api.ts' && /^\s*const response = await fetch\(SYNC_SERVER \+ path, \{\s*$/.test(line) ? 'the one network call, to the sync server' : null),
+  },
   { name: 'image request', test: /\bImage\s*\(/ },
   { name: 'element created in code that loads an address', test: /createElement\(\s*['"`](img|script|iframe|link|object|embed|source|audio|video|frame|form)['"`]/i },
   {
@@ -188,7 +200,7 @@ function checkSource(name, text) {
     const shown = (original[i] ?? '').trim();
     for (const rule of SOURCE_RULES) {
       if (!rule.test.test(line)) continue;
-      const why = rule.allow?.(line, code);
+      const why = rule.allow?.(line, code, name);
       if (why) allowed.push(`${where} ${why}: ${shown}`);
       else problems.push(`${where} ${rule.name}: ${shown}`);
     }
@@ -213,6 +225,9 @@ function checkSource(name, text) {
 // none. Each entry is [file name, text]; the name sets which rules apply (.tsx adds the JSX rule).
 const MUST_FAIL = [
   ['plant.ts', "void fetch('./log/1250');"],
+  ['src/shared/api.ts', 'void fetch(url);'],
+  ['plant.ts', '  const response = await fetch(SYNC_SERVER + path, {'],
+  ['plant.ts', `const url = '${SYNC_SERVER}.evil.test';`],
   ['plant.ts', 'const f = globalThis.fetch; void f(url);'],
   ['plant.ts', "(window as any)['fe' + 'tch'](url);"],
   ['plant.ts', "const w: any = window; w['fe' + 'tch'](url);"],
@@ -264,6 +279,8 @@ const MUST_FAIL = [
   ['Home.tsx', "<p>Don't miss this.</p>\n<img src={'./p/' + amount + '.gif'} />"],
 ];
 const MUST_PASS = [
+  ['src/shared/api.ts', '  const response = await fetch(SYNC_SERVER + path, {'],
+  ['ok.ts', `const server = '${SYNC_SERVER}';`],
   ['ok.ts', '// we never fetch anything here, and (window) is not touched'],
   ['ok.ts', '/* fetch( and window[ in a block comment */ const a = 1;'],
   ['ok.ts', "const request = indexedDB.open('budget-app', 3);"],
@@ -323,8 +340,8 @@ function main() {
   const metAddresses = new Map();
   const remember = (met, file) => { for (const a of met) metAddresses.set(a, [...(metAddresses.get(a) ?? []), file]); };
 
-  // 1. The source: everything under src/, plus index.html (the stylesheet is src/ui/styles.css).
-  const sourceFiles = [...walk('src'), 'index.html'];
+  // 1. The source: everything under src/, the notification code the service worker imports, plus index.html (the stylesheet is src/ui/styles.css).
+  const sourceFiles = [...walk('src'), ...walk('public').filter((f) => f.endsWith('.js')), 'index.html'];
   for (const file of sourceFiles) {
     const result = checkSource(show(file), readFileSync(file, 'utf8'));
     problems.push(...result.problems);
@@ -343,7 +360,7 @@ function main() {
   }
 
   console.log('check-no-ai: a static scan cannot prove that no call exists; it is one layer of three, with the content security policy and the runtime capture (docs/privacy-checks.md).');
-  console.log(`check-no-ai: scanned ${sourceFiles.length} source files (src/ and index.html) for ${SOURCE_RULES.length} kinds of network reach, JSX address attributes, AI services and addresses`);
+  console.log(`check-no-ai: scanned ${sourceFiles.length} source files (src/, public/*.js and index.html) for ${SOURCE_RULES.length} kinds of network reach, JSX address attributes, AI services and addresses`);
   console.log(`check-no-ai: scanned ${textFiles.length} text files of ${builtFiles.length} built files in dist/ for AI services and addresses (${builtFiles.length - textFiles.length} binary files skipped):`);
   for (const f of textFiles) console.log(`  ${show(f)}`);
   console.log(`check-no-ai: ${allowedUses.length} allowed use${allowedUses.length === 1 ? '' : 's'} in the source:`);

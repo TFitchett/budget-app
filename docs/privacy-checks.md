@@ -1,8 +1,8 @@
 # Privacy checks
 
-The budget app makes no AI call and sends no budget data off the phone. The only way data leaves is an export you start yourself: Export backup, Export CSV or Copy backup as text. Three checks back this up. This page says what each one proves, what it misses, and how to run it.
+The budget app makes no AI call. On a phone that shares with no one, the only way data leaves is an export you start yourself: Export backup, Export CSV or Copy backup as text. On a paired phone, shared expenses and the two names also go to one sync server, encrypted before they leave. Three checks back this up. This page says what each one proves, what it misses, and how to run it.
 
-**What all three passing tells you.** If all three pass, the app's code contains none of the known ways of reaching the network. The page cannot contact any other site while it runs. In the test session, every request went only to the app's own files and carried no data. **What it does not tell you.** It is not proof that no data can leave. Code written to hide from the scan could still send data to the app's own address on a path the test session does not take. On the iPhone, the service worker's traffic is checked only against a reviewed copy of its code. The manual capture on each phone, at the end of this page, is the one check that watches the real phone.
+**What all three passing tells you.** If all three pass, the app's code contains none of the known ways of reaching the network. The page cannot contact any site but the sync server while it runs. In the test session, every request went only to the app's own files and carried no data. **What it does not tell you.** It is not proof that no data can leave. Code written to hide from the scan could still send data to the app's own address on a path the test session does not take. On the iPhone, the service worker's traffic is checked only against a reviewed copy of its code. The manual capture on each phone, at the end of this page, is the one check that watches the real phone.
 
 Run every command from the `budget-app` folder on the Windows PC.
 
@@ -26,7 +26,7 @@ node scripts/check-no-ai.mjs --self-test
 - a stylesheet that imports another, or points at an image on another site
 - a link that tells the browser to connect to, prefetch or preload another site
 
-It also fails if the source or the build names an AI service, or carries any web address outside a short list of names that are never requested. Comments are ignored for the code rules, so a comment that mentions `fetch` is not a failure. The output lists every file it read, every allowed use of a sensitive feature (the app's own screen changes, its reload and its download link), and every listed address it met. You can judge each one yourself. The `--self-test` run checks the rules themselves against a table of lines that must fail and lines that must pass.
+It also fails if the source or the build names an AI service, or carries any web address outside a short list of names that are never requested. Two uses are allowed: one `fetch`, in `src/shared/api.ts`, and the sync server's address, which the scan reads from `src/shared/config.ts`. Comments are ignored for the code rules, so a comment that mentions `fetch` is not a failure. The output lists every file it read, every allowed use of a sensitive feature (the app's own screen changes, its reload and its download link), and every listed address it met. You can judge each one yourself. The `--self-test` run checks the rules themselves against a table of lines that must fail and lines that must pass.
 
 **What it proves.** The code as written contains none of the forms above, and no address of another site.
 
@@ -38,9 +38,9 @@ It also fails if the source or the build names an AI service, or carries any web
 npm run e2e -- csp
 ```
 
-**What it does.** The build writes a rule into the app's page. It tells the phone's browser to refuse anything from another address, scripts written into the page, and styles written onto elements. The browser enforces this rule however the code is written. The test runs a whole session and checks the rule refused nothing the app needed. It then tries three forbidden things (a script written into the page, a style written onto an element and a request to another site) and checks the browser refused each one.
+**What it does.** The build writes a rule into the app's page. It tells the phone's browser to refuse anything from another address (apart from calls to the sync server), scripts written into the page, and styles written onto elements. The browser enforces this rule however the code is written. The test runs a whole session and checks the rule refused nothing the app needed. It then tries three forbidden things (a script written into the page, a style written onto an element and a request to another site) and checks the browser refused each one.
 
-**What it proves.** While the app's page is open, the page cannot load from or send to any other site, even if its code tried.
+**What it proves.** While the app's page is open, the page cannot load from any other site, or send to any but the sync server, even if its code tried.
 
 **What it cannot cover.**
 - **The service worker.** This background part of the app keeps it working offline. It runs outside the page, so the page's rule does not apply to it. A test pins its code instead (see the runtime check below).
@@ -72,6 +72,8 @@ It prints every request, so you can read the list. This catches a request that h
 
 Paths the session does not take include renaming, reordering or archiving a category, editing or deleting a sweep, **Protect storage**, the update banner and its **Reload**, and the error messages shown when a save fails.
 
+`shared` pairs two browsers through the server's real code. It checks that a paired session contacts only the app's address and the sync server, and that nothing it sends holds a readable name, note, amount or the code. In WebKit these tests run without the service worker, because the test tool cannot stand in for the server there.
+
 `worker` compares the service worker with a copy a person has reviewed, and fails on any added code. `offline` checks the app starts, saves, edits and deletes with the network off.
 
 **What each browser's capture sees.**
@@ -84,7 +86,7 @@ Paths the session does not take include renaming, reordering or archiving a cate
 
 Put plainly, after all three checks:
 - The code scan can be beaten by code written to hide from it.
-- The content security policy stops the page from reaching any other site, but not from sending data to the app's own address.
+- The content security policy stops the page from reaching any other site except the sync server, but not from sending data to the app's own address.
 - The runtime capture catches a leak to the app's own address only on the paths the test session takes.
 - A leak to the app's own address on an untested path would show only in a manual capture on the phone.
 - On the iPhone, the service worker's traffic is covered by the snapshot test alone, because the test browser cannot see it.
@@ -101,7 +103,7 @@ Source: Chrome for Developers, "Remote debug Android devices", <https://develope
 2. On the PC, open Chrome and go to `chrome://inspect/#devices`. Make sure **Discover USB devices** is on.
 3. Connect the Pixel to the PC with a USB cable. Accept the debugging prompt on the phone. When the Pixel's model name appears on the PC, the connection works.
 4. On the Pixel, open the app's address in Chrome. Each Chrome tab on the phone gets its own section under the Pixel on `chrome://inspect/#devices`. Click **Inspect** next to the app's address.
-5. In the DevTools window, select the **Network** panel and turn on **Preserve log**. Use the app: add, edit and delete an expense, open every screen, and export. Every row must name the app's own address.
+5. In the DevTools window, select the **Network** panel and turn on **Preserve log**. Use the app: add, edit and delete an expense, open every screen, and export. Every row must name the app's own address or, on a paired phone, the sync server.
 6. To see the service worker's own requests, select **Application** > **Service workers** in the same window (not verified on a remote device: Chrome's page names the Application panel as the place to inspect workers, but does not describe a phone's worker).
 
 Not verified: whether the app installed on the Home Screen gets its own entry on `chrome://inspect/#devices`, and whether `chrome://inspect/#service-workers` lists the phone's workers. Chrome's page describes only tabs and WebView apps under `#devices`. If the installed app does not appear, step 4 works on the same address in a Chrome tab. It shares the installed app's service worker but not its window.

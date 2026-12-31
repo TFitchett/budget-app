@@ -8,7 +8,7 @@ if(v2[v6])return;
 let v7={};
 const v8=v1=>v3(v1,v6),v9={module:{uri:v6},exports:v7,require:v8};
 v2[v6]=Promise.all(v4.map(v1=>v9[v1]||v8(v1))).then(v1=>(v5(...v1),v7))}}define(["./workbox-<hash>"],function(v1){"use strict";
-self.addEventListener("message",v1=>{v1.data&&"SKIP_WAITING"===v1.data.type&&self.skipWaiting()}),v1.precacheAndRoute([{url:"apple-touch-icon-180x180.png",revision:"<revision>"},
+importScripts("push-sw.js"),self.addEventListener("message",v1=>{v1.data&&"SKIP_WAITING"===v1.data.type&&self.skipWaiting()}),v1.precacheAndRoute([{url:"apple-touch-icon-180x180.png",revision:"<revision>"},
 {url:"assets/index-<hash>.css",revision:null},
 {url:"assets/index-<hash>.js",revision:null},
 {url:"assets/workbox-window.prod.es5-<hash>.js",revision:null},
@@ -17,5 +17,6 @@ self.addEventListener("message",v1=>{v1.data&&"SKIP_WAITING"===v1.data.type&&sel
 {url:"index.html",revision:"<revision>"},
 {url:"manifest.webmanifest",revision:"<revision>"},
 {url:"maskable-icon-512x512.png",revision:"<revision>"},
+{url:"push-sw.js",revision:"<revision>"},
 {url:"pwa-192x192.png",revision:"<revision>"},
 {url:"pwa-512x512.png",revision:"<revision>"}],{}),v1.cleanupOutdatedCaches(),v1.registerRoute(new v1.NavigationRoute(v1.createHandlerBoundToURL("index.html")))});

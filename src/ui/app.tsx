@@ -1,13 +1,19 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { balanceOf, liveEntries, namesOf, otherOf } from '../core/shared';
 import type { BackupFile } from '../core/types';
+import { shareId } from '../shared/book';
+import { refreshPush } from '../shared/push';
+import { useSync } from '../shared/useSync';
+import { paidLine } from '../shared/words';
 import type { Store } from '../store/store';
 import { EntrySheet } from './components/EntrySheet';
+import { PayoffSheet } from './components/PayoffSheet';
 import { SweepSheet } from './components/SweepSheet';
 import { TabBar } from './components/TabBar';
 import { REPLACED_ELSEWHERE, SAVE_FAILED, SETUP_TAKEN, Toast, type Attempt, type ToastMessage } from './components/Toast';
 import { UpdateBanner } from './components/UpdateBanner';
 import { StaleWrite } from '../store/store';
-import { useRoute } from './router';
+import { routeHref, useRoute } from './router';
 import { Backup } from './screens/Backup';
 import { Categories } from './screens/Categories';
 import { FirstRun } from './screens/FirstRun';
@@ -15,6 +21,8 @@ import { History } from './screens/History';
 import { Home } from './screens/Home';
 import { Savings } from './screens/Savings';
 import { Settings } from './screens/Settings';
+import { Shared } from './screens/Shared';
+import { Sharing } from './screens/Sharing';
 import { restoredData } from './restore';
 import { setSheetOpen, waitBeforeReload } from './update';
 import { useAppData } from './useAppData';
@@ -36,7 +44,7 @@ export function StorageProblem() {
 }
 
 export function App({ store }: { store: Store }) {
-  const { data, generation, today, actions, loadFailed, outside } = useAppData(store);
+  const { data, generation, link, today, actions, loadFailed, outside } = useAppData(store);
   const route = useRoute();
   const setupDone = data?.settings.setupDone ?? false;
   const viewed = useViewedMonth(today, data?.expenses ?? []);
@@ -95,13 +103,32 @@ export function App({ store }: { store: Store }) {
     }
   }, [showToast]);
 
+  // The Shared tab shows only while this phone has a pair. After it stops sharing, History still opens a
+  // shared expense as one, so a change made meanwhile is in the book when the phone joins again.
+  const held = data?.shared ?? null;
+  const book = link ? held : null;
+  const sync = useSync({ link, book, actions: actions.shared });
+  const entries = useMemo(() => (held ? liveEntries(held) : []), [held]);
+  const people = held ? { me: held.me, meName: namesOf(held).me, otherName: namesOf(held).other } : null;
+  const code = link?.code;
+  useEffect(() => { if (link) void refreshPush(link); }, [code]);
+
   const sheet = useSheetRoute({
-    ready: setupDone, expenses: data?.expenses ?? [], sweeps: data?.sweeps ?? [], settled: actions.settled, showToast, hideToast,
+    ready: setupDone, expenses: data?.expenses ?? [], sweeps: data?.sweeps ?? [], shared: entries, settled: actions.settled, showToast, hideToast,
   });
   const writes = useSheetWrites({ data, today, actions, sheet, attempt });
   // A reload onto a new version, asked for in another copy, waits while a sheet here is open.
   useEffect(() => setSheetOpen(sheet.kind !== null), [sheet.kind]);
-  const busyRow = (kind: 'edit' | 'sweep-edit') => (sheet.waiting?.kind === kind ? sheet.waiting.id : undefined);
+  // A tap on a notification while the app is open. A sheet with something typed in it stays.
+  useEffect(() => {
+    const worker = navigator.serviceWorker as ServiceWorkerContainer | undefined;
+    const onMessage = (event: MessageEvent) => {
+      if ((event.data as { type?: string } | null)?.type === 'open-shared' && latest.current.sheet.kind === null) location.hash = routeHref('shared');
+    };
+    worker?.addEventListener('message', onMessage);
+    return () => worker?.removeEventListener('message', onMessage);
+  }, []);
+  const busyRow = (kind: 'edit' | 'sweep-edit' | 'shared-edit') => (sheet.waiting?.kind === kind ? sheet.waiting.id : undefined);
 
   // Read when a restore finishes, not when it starts.
   const latest = useRef({ sheet, viewed });
@@ -171,6 +198,9 @@ export function App({ store }: { store: Store }) {
   if (!data) return <main class="screen" aria-busy="true" />;
   if (!data.settings.setupDone) return <><UpdateBanner /><FirstRun actions={actions} /></>;
 
+  const historyBusy = busyRow('edit') ?? (sheet.waiting?.kind === 'shared-edit' ? shareId(sheet.waiting.id) : undefined);
+  const editing = sheet.kind === 'shared-edit' ? sheet.sharedEntry : null;
+  const balance = book ? balanceOf(book) : 0;
   const month = { month: viewed.month, current: viewed.current, last: viewed.last, onMonth: viewed.goTo };
   return (
     <>
@@ -181,20 +211,35 @@ export function App({ store }: { store: Store }) {
         {route === 'home' ? (
           <Home data={data} today={today} {...month} />
         ) : route === 'history' ? (
-          <History data={data} today={today} {...month} onOpen={sheet.openEdit} busy={busyRow('edit')} />
+          <History data={data} today={today} {...month} onOpen={sheet.openEdit} busy={historyBusy} />
         ) : route === 'savings' ? (
           <Savings data={data} today={today} onAdd={sheet.openSweep} onOpen={sheet.openSweepEdit} busy={busyRow('sweep-edit')} addRef={sheet.addSweepButton} />
         ) : route === 'settings' ? (
-          <Settings data={data} today={today} actions={actions} attempt={attempt} showToast={showToast} />
+          <Settings data={data} book={book} today={today} actions={actions} attempt={attempt} showToast={showToast} />
         ) : route === 'categories' ? (
           <Categories data={data} actions={actions} attempt={attempt} showToast={showToast} />
+        ) : route === 'shared' && book && link ? (
+          <Shared
+            book={book}
+            link={link}
+            today={today}
+            problem={sync.problem}
+            syncing={sync.syncing}
+            onSync={() => void sync.syncNow()}
+            onPayOff={sheet.openPayoff}
+            onOpen={sheet.openShared}
+            busy={busyRow('shared-edit')}
+            payRef={sheet.payOffButton}
+          />
+        ) : route === 'shared' || route === 'sharing' ? (
+          <Sharing book={data.shared ?? null} link={link} actions={actions} attempt={attempt} showToast={showToast} />
         ) : (
           <Backup data={data} generation={generation} today={today} actions={actions} showToast={showToast} onRestore={restoreBackup} />
         )}
-        <TabBar route={route} onAdd={sheet.openAdd} addRef={sheet.addButton} />
+        <TabBar route={route} shared={!!book} onAdd={sheet.openAdd} addRef={sheet.addButton} />
       </div>
       {sheet.kind === 'add' && (
-        <EntrySheet mode="add" categories={data.categories} today={today} onSave={writes.saveNew} onClose={sheet.close} />
+        <EntrySheet mode="add" categories={data.categories} today={today} people={book ? people : null} startShared={route === 'shared'} onSave={writes.saveNew} onClose={sheet.close} />
       )}
       {sheet.kind === 'edit' && sheet.expense && (
         <EntrySheet
@@ -205,6 +250,44 @@ export function App({ store }: { store: Store }) {
           initial={toDraft(sheet.expense)}
           onSave={writes.saveEdit}
           onDelete={writes.deleteEditing}
+          onClose={sheet.close}
+        />
+      )}
+      {editing?.kind === 'expense' && (
+        <EntrySheet
+          key={editing.id}
+          mode="edit"
+          categories={data.categories}
+          today={today}
+          people={people}
+          shared={editing}
+          initial={{
+            amountCents: editing.totalCents, date: editing.date, note: editing.note,
+            categoryId: data.expenses.find((e) => e.id === shareId(editing.id))?.categoryId ?? '',
+          }}
+          onSave={writes.saveShared}
+          onDelete={writes.deleteShared}
+          onClose={sheet.close}
+        />
+      )}
+      {editing?.kind === 'payoff' && book && (
+        <PayoffSheet
+          key={editing.id}
+          today={today}
+          initial={{ amountCents: editing.amountCents, date: editing.date, note: editing.note }}
+          line={paidLine(book, editing)}
+          onSave={writes.savePayoffEdit}
+          onDelete={writes.deleteShared}
+          onClose={sheet.close}
+        />
+      )}
+      {sheet.kind === 'payoff' && book && (
+        <PayoffSheet
+          today={today}
+          initial={{ amountCents: Math.abs(balance), date: today, note: '' }}
+          limitCents={Math.abs(balance)}
+          line={paidLine(book, { kind: 'payoff', from: balance > 0 ? otherOf(book.me) : book.me, id: '', amountCents: 0, date: today, note: '', createdAt: 0, addedBy: book.me, deleted: false })}
+          onSave={writes.savePayoff}
           onClose={sheet.close}
         />
       )}

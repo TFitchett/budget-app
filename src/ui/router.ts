@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
 
-export type Route = 'home' | 'history' | 'savings' | 'settings' | 'categories' | 'backup';
+export type Route = 'home' | 'history' | 'savings' | 'settings' | 'categories' | 'backup' | 'shared' | 'sharing';
 
-const ROUTES: readonly Route[] = ['home', 'history', 'savings', 'settings', 'categories', 'backup'];
+const ROUTES: readonly Route[] = ['home', 'history', 'savings', 'settings', 'categories', 'backup', 'shared', 'sharing'];
 
 /** Maps a location hash such as `#/history` to a route. Anything unknown is Home. */
 export function parseRoute(hash: string): Route {

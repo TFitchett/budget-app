@@ -1,15 +1,17 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import type { Payoff, SharedExpense } from '../core/shared';
 import type { Expense, Sweep } from '../core/types';
+import { shareId, sharedIdOf } from '../shared/book';
 import { releaseToast, type HeldToast } from './heldToast';
 import { parseRoute, pushHash, readQuery, routeHref, routeWithQuery, useSheetQuery, type Route } from './router';
 
-/** The sheets a link can show: add or edit an expense, add or edit a sweep. */
-export type SheetKind = 'add' | 'edit' | 'sweep' | 'sweep-edit';
+/** The sheets a link can show: add or edit an expense, add or edit a sweep, mark a payoff, edit a shared entry. */
+export type SheetKind = 'add' | 'edit' | 'sweep' | 'sweep-edit' | 'payoff' | 'shared-edit';
 
 /** The record under edit, with the kind of sheet that edits it. */
-type Editing = { kind: 'edit'; record: Expense } | { kind: 'sweep-edit'; record: Sweep };
+type Editing = { kind: 'edit'; record: Expense } | { kind: 'sweep-edit'; record: Sweep } | { kind: 'shared-edit'; record: SharedExpense | Payoff };
 
-/** The kinds of record a row shows: an expense (History) or a sweep (Savings). */
+/** The kinds of record a row shows: an expense (History), a sweep (Savings) or a shared entry (Shared, and its share in History). */
 export type RowKind = Editing['kind'];
 
 /**
@@ -19,6 +21,7 @@ export type RowKind = Editing['kind'];
  */
 const SCREENS: Record<SheetKind, readonly Route[] | 'any'> = {
   add: 'any', edit: ['history', 'home'], sweep: ['savings'], 'sweep-edit': ['savings'],
+  payoff: ['shared'], 'shared-edit': ['shared', 'history', 'home'],
 };
 const showsOn = (kind: SheetKind, route: Route) => {
   const screens = SCREENS[kind];
@@ -26,7 +29,7 @@ const showsOn = (kind: SheetKind, route: Route) => {
 };
 
 /** The attribute that marks a record's row, by record id: History's expense rows, Savings' sweep rows. */
-const ROW_ATTRIBUTE: Record<RowKind, string> = { edit: 'data-entry', 'sweep-edit': 'data-sweep' };
+const ROW_ATTRIBUTE: Record<RowKind, string> = { edit: 'data-entry', 'sweep-edit': 'data-sweep', 'shared-edit': 'data-shared' };
 
 const heading = () => document.querySelector<HTMLElement>('main h1');
 
@@ -47,11 +50,12 @@ function returnFocus(target: HTMLElement | null | undefined) {
 
 /** Puts focus on a record's row, or on the screen's heading when the row is not on screen, unless the person has moved focus since. */
 export function focusRow(kind: RowKind, id: string | undefined) {
-  const row = id ? document.querySelector<HTMLElement>(`[${ROW_ATTRIBUTE[kind]}="${CSS.escape(id)}"]`) : null;
+  const find = (attribute: string, value: string) => document.querySelector<HTMLElement>(`[${attribute}="${CSS.escape(value)}"]`);
+  const row = id ? find(ROW_ATTRIBUTE[kind], id) ?? (kind === 'shared-edit' ? find(ROW_ATTRIBUTE.edit, shareId(id)) : null) : null;
   returnFocus(row ?? heading());
 }
 
-function findEditing(sheet: string, id: string | null, expenses: Expense[], sweeps: Sweep[]): Editing | null {
+function findEditing(sheet: string, id: string | null, expenses: Expense[], sweeps: Sweep[], shared: (SharedExpense | Payoff)[]): Editing | null {
   if (sheet === 'edit') {
     const record = expenses.find((e) => e.id === id);
     return record ? { kind: 'edit', record } : null;
@@ -59,6 +63,10 @@ function findEditing(sheet: string, id: string | null, expenses: Expense[], swee
   if (sheet === 'sweep-edit') {
     const record = sweeps.find((s) => s.id === id);
     return record ? { kind: 'sweep-edit', record } : null;
+  }
+  if (sheet === 'shared-edit') {
+    const record = shared.find((e) => e.id === id);
+    return record ? { kind: 'shared-edit', record } : null;
   }
   return null;
 }
@@ -77,11 +85,13 @@ function findEditing(sheet: string, id: string | null, expenses: Expense[], swee
  * replaces the pending one. A sheet opened by forward or a link does not wait, so its save sends
  * only the fields the person changed (see `useSheetWrites`).
  */
-export function useSheetRoute({ ready, expenses, sweeps, settled, showToast, hideToast }: {
+export function useSheetRoute({ ready, expenses, sweeps, shared, settled, showToast, hideToast }: {
   /** False until data has loaded and setup is done; no sheet shows before then. */
   ready: boolean;
   expenses: Expense[];
   sweeps: Sweep[];
+  /** The live entries of the shared book, whether or not this phone still has a pair. */
+  shared: (SharedExpense | Payoff)[];
   /** Resolves once no write is in flight. */
   settled: () => Promise<void>;
   showToast: (text: string, undo?: () => void) => void;
@@ -92,15 +102,16 @@ export function useSheetRoute({ ready, expenses, sweeps, settled, showToast, hid
   // The record under edit, as it stood when its sheet opened. It is held while the sheet shows, so
   // a delete cannot pull the sheet away before the sheet's own close runs.
   const editing = useRef<Editing | null>(null);
-  if (!ready || (sheet !== 'edit' && sheet !== 'sweep-edit')) editing.current = null;
-  else if (editing.current?.kind !== sheet || editing.current.record.id !== id) editing.current = findEditing(sheet, id, expenses, sweeps);
-  const found: SheetKind | null = !ready ? null : sheet === 'add' || sheet === 'sweep' ? sheet : editing.current?.kind ?? null;
+  if (!ready || (sheet !== 'edit' && sheet !== 'sweep-edit' && sheet !== 'shared-edit')) editing.current = null;
+  else if (editing.current?.kind !== sheet || editing.current.record.id !== id) editing.current = findEditing(sheet, id, expenses, sweeps, shared);
+  const found: SheetKind | null = !ready ? null : sheet === 'add' || sheet === 'sweep' || sheet === 'payoff' ? sheet : editing.current?.kind ?? null;
   const kind = found && showsOn(found, route) ? found : null;
   const dead = ready && sheet !== null && kind === null;
 
   // The buttons that open the add sheets: the tab bar's Add expense and Savings' Add sweep.
   const addButton = useRef<HTMLButtonElement>(null);
   const addSweepButton = useRef<HTMLButtonElement>(null);
+  const payOffButton = useRef<HTMLButtonElement>(null);
   // A close in progress, as the count of hash changes when it began. Any later hash change (the
   // back it started, or a forward that reopened the sheet before "no sheet" ever rendered) ends it,
   // so a sheet on screen can always close.
@@ -173,6 +184,7 @@ export function useSheetRoute({ ready, expenses, sweeps, settled, showToast, hid
     shown.current = null;
     if (was?.kind === 'add') returnFocus(addButton.current);
     else if (was?.kind === 'sweep') returnFocus(addSweepButton.current ?? heading());
+    else if (was?.kind === 'payoff') returnFocus(payOffButton.current ?? heading());
     else if (was) focusRow(was.kind, was.id);
     const next = pendingToast.current ?? heldToast.current;
     pendingToast.current = null;
@@ -190,12 +202,21 @@ export function useSheetRoute({ ready, expenses, sweeps, settled, showToast, hid
     expense: current?.kind === 'edit' ? current.record : null,
     /** The sweep under edit, as its sheet captured it, while the sweep edit sheet shows. */
     sweep: current?.kind === 'sweep-edit' ? current.record : null,
+    /** The shared entry under edit, as its sheet captured it, while its edit sheet shows. */
+    sharedEntry: current?.kind === 'shared-edit' ? current.record : null,
     /** The row whose edit sheet a tap is opening, while writes in flight finish. */
     waiting,
     addButton,
     addSweepButton,
+    payOffButton,
     openAdd: () => open({ sheet: 'add' }),
-    openEdit: (expenseId: string) => openWhenSettled('edit', expenseId),
+    /** A row in History: this phone's share of a shared expense opens the shared one. */
+    openEdit: (expenseId: string) => {
+      const entryId = sharedIdOf(expenseId);
+      return entryId && shared.some((e) => e.id === entryId) ? openWhenSettled('shared-edit', entryId) : openWhenSettled('edit', expenseId);
+    },
+    openShared: (entryId: string) => openWhenSettled('shared-edit', entryId),
+    openPayoff: () => open({ sheet: 'payoff' }),
     openSweep: () => open({ sheet: 'sweep' }),
     openSweepEdit: (sweepId: string) => openWhenSettled('sweep-edit', sweepId),
     close,

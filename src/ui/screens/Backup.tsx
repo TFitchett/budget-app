@@ -252,7 +252,7 @@ export function Backup({ data, generation, today, actions, showToast, onRestore 
           <span class="badge"><Icon name={stale ? 'warning' : 'backup'} /></span>
           <p>{backupAgeText(age)}</p>
         </div>
-        <p class="help">Your budget lives only on this phone. A backup file is the only copy anywhere else.</p>
+        <p class="help">Only this phone holds your whole budget. A backup file is the only full copy anywhere else.</p>
         <StorageLine />
       </section>
 

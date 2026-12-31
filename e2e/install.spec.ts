@@ -1,9 +1,10 @@
 import { expect, test, type APIResponse, type Page } from '@playwright/test';
 import { readdir } from 'node:fs/promises';
+import { SYNC_SERVER } from '../src/shared/config';
 import { firstRun, open, typeAmount } from './helpers';
 
 /** The policy the build writes into index.html, word for word. */
-const POLICY = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'";
+const POLICY = `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' ${SYNC_SERVER}; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'`;
 
 /** Fetches a file of the built app by its path relative to the page, outside the page itself. */
 function get(page: Page, path: string): Promise<APIResponse> {

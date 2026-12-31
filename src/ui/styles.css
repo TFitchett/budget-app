@@ -611,7 +611,7 @@ button.listrow:focus-visible { outline-offset: -2px; border-radius: 12px; }
 
 /* Settings, Categories and Backup end with room for a toast above the tab bar (its 32px rise, a
    52px toast, and 12px clear), so the last row scrolls out from under it. */
-.screen.settings, .screen.categories, .screen.backup { padding-bottom: calc(64px + env(safe-area-inset-bottom) + 32px + 52px + 12px); }
+.screen.settings, .screen.categories, .screen.backup, .screen.sharing, .screen.shared { padding-bottom: calc(64px + env(safe-area-inset-bottom) + 32px + 52px + 12px); }
 
 /* Categories: one row per active category: the name (the key, the name, a small edit mark) is one
    button that opens the rename panel, then Move up and Move down. A long name wraps to two lines
@@ -710,14 +710,14 @@ button.listrow:focus-visible { outline-offset: -2px; border-radius: 12px; }
 .screen.backup .storage .help { margin-top: 4px; padding-left: 28px; }
 .screen.backup .storage .outline { margin-top: 12px; }
 .screen.backup .card > h2 + .help { margin-top: 4px; }
-.screen.backup .stack { display: grid; gap: 8px; margin-top: 16px; }
-.screen.backup .outline {
+.screen:is(.backup, .sharing) .stack { display: grid; gap: 8px; margin-top: 16px; }
+.screen:is(.backup, .sharing) .outline {
   width: 100%; min-height: 52px; padding: 0 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--card);
   display: flex; align-items: center; justify-content: center; gap: 8px;
   font-size: 1rem; font-weight: 600; transition: background-color 120ms ease-out;
 }
-.screen.backup .outline svg.i { width: 20px; height: 20px; color: var(--ink-2); }
-.screen.backup .outline:active { background: var(--control); }
+.screen:is(.backup, .sharing) .outline svg.i { width: 20px; height: 20px; color: var(--ink-2); }
+.screen:is(.backup, .sharing) .outline:active { background: var(--control); }
 .screen.backup .secondary { width: 100%; min-height: 52px; font-size: 1rem; padding: 0 16px; }
 .screen.backup .filepick { position: relative; border-radius: 14px; }
 .screen.backup .filepick input {
@@ -764,18 +764,18 @@ button.listrow:focus-visible { outline-offset: -2px; border-radius: 12px; }
 .screen.backup .review .outgoing .extra { margin-top: 6px; }
 /* A bucket that changes: its own row under the panels, at the panels' text inset. */
 .screen.backup .review .bucket { padding: 0 16px; font-size: 0.9375rem; line-height: 1.4; }
-.screen.backup .danger {
+.screen:is(.backup, .sharing) .danger {
   width: 100%; min-height: 52px; padding: 0 16px; border-radius: 14px; border: 1px solid var(--danger); background: var(--card);
   display: flex; align-items: center; justify-content: center; gap: 8px;
   color: var(--danger); font-size: 1.0625rem; font-weight: 600; transition: background-color 120ms ease-out;
 }
 .screen.backup .danger svg.i { width: 20px; height: 20px; }
-.screen.backup .danger:active { background: var(--control); }
+.screen:is(.backup, .sharing) .danger:active { background: var(--control); }
 .screen.backup .export .problem { margin-top: 12px; }
 .screen.backup .review .stack { margin-top: 4px; }
 
 @media (hover: hover) {
-  .screen.backup .outline:hover, .screen.backup .danger:hover, .screen.backup .filepick:hover .face { background: var(--control); }
+  .screen:is(.backup, .sharing) .outline:hover, .screen:is(.backup, .sharing) .danger:hover, .screen.backup .filepick:hover .face { background: var(--control); }
   .screen.settings .link:hover, .screen.categories .text:hover, .screen.categories .namebtn:hover, .screen.categories .outline:hover,
   .screen.categories .step:not(:disabled):hover { background: var(--control); }
   .sheet .close:hover, .amountsheet .chip:hover { background: var(--control); }
@@ -795,29 +795,29 @@ button.listrow:focus-visible { outline-offset: -2px; border-radius: 12px; }
 .firstrun .intro p { font-size: 0.9375rem; color: var(--ink-2); }
 .firstrun h2 + .help { margin-top: 4px; }
 .firstrun .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
-.firstrun .choice {
+:is(.firstrun, .sharing) .choice {
   position: relative; display: flex; align-items: center; gap: 12px;
   min-height: 52px; padding: 8px 12px; border-radius: 14px;
   border: 1px solid var(--line); background: var(--card); cursor: pointer;
   transition: background-color 120ms ease-out, border-color 120ms ease-out;
 }
-.firstrun .choice:active { background: var(--control); }
-.firstrun .choice:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
-.firstrun .choice:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
-.firstrun .choice input {
+:is(.firstrun, .sharing) .choice:active { background: var(--control); }
+:is(.firstrun, .sharing) .choice:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+:is(.firstrun, .sharing) .choice:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+:is(.firstrun, .sharing) .choice input {
   /* The real checkbox covers the tile, so a tap anywhere toggles it; the box below draws it. */
   position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer;
 }
-.firstrun .choice.track { margin-top: 16px; }
-.firstrun .choice.track + .help { margin-top: 8px; }
-.firstrun .box {
+:is(.firstrun, .sharing) .choice.track { margin-top: 16px; }
+:is(.firstrun, .sharing) .choice.track + .help { margin-top: 8px; }
+:is(.firstrun, .sharing) .box {
   width: 22px; height: 22px; flex: none; border-radius: 6px; display: grid; place-items: center;
   border: 1.5px solid var(--outline); color: var(--on-accent);
 }
-.firstrun .box svg.i { width: 16px; height: 16px; stroke-width: 2.5; opacity: 0; }
-.firstrun .choice input:checked + .box { background: var(--accent); border-color: var(--accent); }
-.firstrun .choice input:checked + .box svg.i { opacity: 1; }
-.firstrun .name { font-size: 0.9375rem; font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; }
+:is(.firstrun, .sharing) .box svg.i { width: 16px; height: 16px; stroke-width: 2.5; opacity: 0; }
+:is(.firstrun, .sharing) .choice input:checked + .box { background: var(--accent); border-color: var(--accent); }
+:is(.firstrun, .sharing) .choice input:checked + .box svg.i { opacity: 1; }
+:is(.firstrun, .sharing) .name { font-size: 0.9375rem; font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; }
 .firstrun .addname { margin-top: 20px; }
 .firstrun .start-bar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
@@ -829,6 +829,56 @@ button.listrow:focus-visible { outline-offset: -2px; border-radius: 12px; }
 .firstrun .hint.error { color: var(--danger); }
 /* The live region stays in the page so a failure is announced; empty, it takes no space. */
 .firstrun .hint.error:empty { min-height: 0; margin: 0; }
+
+/* Shared: the balance, then the entries by month, as History groups its days. */
+.shared .balance .label { display: block; font-size: 0.875rem; color: var(--ink-2); }
+.shared .balance p:first-child .label:only-child { font-size: 1.5rem; font-weight: 700; color: var(--ink); }
+.shared .balance .sum { display: block; margin-top: 6px; font-size: 2.5rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.shared .balance .primary { margin-top: 16px; }
+.shared .sync { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0 -12px; }
+.shared .sync .again { flex: none; width: 48px; height: 48px; margin-right: -12px; border-radius: 24px; display: grid; place-items: center; color: var(--ink-2); }
+.shared .sync .again:active { background: var(--pressed); }
+.shared .sync .again[aria-busy="true"] { opacity: 0.5; }
+.shared .month { display: grid; gap: 8px; margin-top: 8px; }
+.shared .month h2 { padding: 0 20px; font-size: 0.875rem; font-weight: 600; line-height: 1.3; color: var(--ink-2); }
+.shared .entries { list-style: none; margin: 0; padding: 0; overflow: hidden; }
+.shared .entries li { margin: 0 20px; }
+.shared .entries li + li { border-top: 1px solid var(--line); }
+.shared .entries button.listrow { min-height: 0; padding-top: 14px; padding-bottom: 14px; }
+.shared .entries .sub { display: grid; margin-top: 2px; }
+.shared .entries .paidoff :is(.name, .amt) { color: var(--accent); font-weight: 600; }
+
+/* Shared expenses in Settings: pairing, notifications and leaving */
+.sharing h2 + .help { margin-top: 4px; }
+.sharing .field { margin-top: 16px; }
+.sharing .field .field-label { font-size: 0.875rem; font-weight: 500; color: var(--ink-2); margin-bottom: 8px; }
+.sharing .field input { width: 100%; height: 48px; padding: 0 14px; font-size: 1rem; border: 1px solid var(--outline); border-radius: 14px; background: var(--card); }
+.sharing .field input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.sharing .field input.code { text-transform: uppercase; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.sharing form .primary { margin-top: 16px; }
+.sharing .msg:not(:empty) { margin-top: 12px; }
+.sharing .codeshown { margin: 14px 0 10px; font: 600 1.25rem/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; user-select: all; -webkit-user-select: all; }
+.sharing .foot { padding: 0 20px; }
+
+/* The expense sheet's sharing row (SplitChips.tsx) */
+/* 8px under the date and note, whatever the area's own gap (20, 16 in edit, 12 and 10 on short screens). */
+.amountsheet .amount > .chips + .chips { margin-top: -12px; }
+.amountsheet.edit .amount > .chips + .chips { margin-top: -8px; }
+@media (max-height: 700px) {
+  .amountsheet .amount > .chips + .chips { margin-top: -4px; }
+  .amountsheet.edit .amount > .chips + .chips { margin-top: -2px; }
+}
+.amountsheet .chips.split { width: 100%; }
+.amountsheet .chip.unit { flex: none; width: 48px; padding: 0; justify-content: center; font-weight: 600; }
+.amountsheet .sharefield {
+  flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 4px; height: 48px; padding: 0 clamp(8px, 3vw, 12px);
+  border: 1px solid var(--outline); border-radius: 24px; background: var(--card); color: var(--ink-2); font-size: 0.875rem;
+}
+.amountsheet .sharefield:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.amountsheet .sharefield .who { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.amountsheet .sharefield input { flex: 1 1 36px; min-width: 36px; width: 0; height: calc(100% + 2px); margin: -1px 0; border: 0; padding: 0; background: none; font-size: 1rem; color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; }
+.amountsheet .sharefield input:focus-visible { outline: none; }
+.amountsheet.payoff .hint { text-align: center; }
 
 /* Storage problem */
 .problem { justify-content: center; min-height: 100dvh; gap: 8px; }

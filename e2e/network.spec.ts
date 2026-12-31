@@ -3,7 +3,7 @@ import { builtFiles } from './build';
 import { fullSession } from './session';
 
 /** The only fragments a request may carry: a bare route, which names a screen and holds no data. */
-const ROUTE_FRAGMENT = /^#\/(history|savings|settings|categories|backup)?$/;
+const ROUTE_FRAGMENT = /^#\/(history|savings|settings|categories|backup|shared|sharing)?$/;
 
 // What this capture sees differs by engine. Chromium reports the service worker's own requests
 // (its precache install) as well as the page's. WebKit reports the page's requests only, so in the
