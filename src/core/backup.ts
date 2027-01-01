@@ -156,7 +156,7 @@ export function toCsv(expenses: Expense[], categories: Category[]): string {
       const amount = `${Math.floor(e.amountCents / 100)}.${String(e.amountCents % 100).padStart(2, '0')}`;
       return [e.date, amount, csvCell(names.get(e.categoryId) ?? ''), csvCell(e.note)].join(',');
     });
-  return ['date,amount,category,note', ...rows].join('\r\n');
+  return ['date,amount,category,title', ...rows].join('\r\n');
 }
 
 export function backupFileName(date: LocalDate): string {

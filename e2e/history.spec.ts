@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { firstRun, seed, slowWrites, storedExpenses, typeAmount } from './helpers';
+import { firstRun, seed, slowWrites, storedExpenses, typeAmount, typeTitle } from './helpers';
 
 async function add(page: Page, amount: string, category: string) {
   await page.getByRole('button', { name: 'Add expense' }).click();
   await typeAmount(page, amount);
+  await typeTitle(page);
   await page.getByRole('button', { name: category, exact: true }).click();
 }
 
@@ -73,19 +74,19 @@ test('History groups the month by day, newest day first, newest entry first with
   await expect(historyMain(page).getByRole('heading', { level: 2 })).toHaveText(['Today', 'Yesterday', 'Fri, Mar 12']);
   await expect(rows(page)).toHaveCount(4);
   const names = await rows(page).evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')));
-  expect(names).toEqual(['Dining out, lunch, $12.50', 'Groceries, weekly shop, $64.12', 'Dining out, $18.40', 'Transport, Bus pass, $30.00']);
-  await expect(rows(page).nth(1)).toHaveAccessibleName('Groceries, weekly shop, $64.12');
-  // Each row shows its category, its note when it has one, and its amount.
-  await expect(rows(page).nth(1)).toHaveText(/^Groceries\s*weekly shop\s*\$64\.12$/);
+  expect(names).toEqual(['lunch, Dining out, $12.50', 'weekly shop, Groceries, $64.12', 'Dining out, $18.40', 'Bus pass, Transport, $30.00']);
+  await expect(rows(page).nth(1)).toHaveAccessibleName('weekly shop, Groceries, $64.12');
+  // Each row leads with its title, over its category, or with its category when it has no title.
+  await expect(rows(page).nth(1)).toHaveText(/^weekly shop\s*Groceries\s*\$64\.12$/);
   await expect(rows(page).nth(2)).toHaveText(/^Dining out\s*\$18\.40$/);
   // Each day is a card under its own heading, not a landmark: a long month must not read as dozens of regions.
   await expect(historyMain(page).getByRole('region')).toHaveCount(0);
   const card = (day: string) => historyMain(page).locator('section').filter({ has: page.getByRole('heading', { level: 2, name: day, exact: true }) });
   await expect(card('Today').getByRole('button')).toHaveCount(2);
   // A day with two entries shows its total; a day with one does not repeat its amount.
-  await expect(card('Today')).toHaveText(/^Today\s*\$76\.62\s*Dining out/);
+  await expect(card('Today')).toHaveText(/^Today\s*\$76\.62\s*lunch/);
   await expect(card('Yesterday')).toHaveText(/^Yesterday\s*Dining out\s*\$18\.40$/);
-  await expect(card('Fri, Mar 12')).toHaveText(/^Fri, Mar 12\s*Transport\s*Bus pass\s*\$30\.00$/);
+  await expect(card('Fri, Mar 12')).toHaveText(/^Fri, Mar 12\s*Bus pass\s*Transport\s*\$30\.00$/);
   for (const row of await rows(page).all()) {
     expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(56);
   }
@@ -115,7 +116,7 @@ test('a future-dated entry sorts first and carries no flag', async ({ page }) =>
   });
   await toHistory(page);
   await expect(historyMain(page).getByRole('heading', { level: 2 })).toHaveText(['Sat, Mar 20', 'Today']);
-  await expect(rows(page).nth(0)).toHaveText(/^Transport\s*train\s*\$20\.00$/);
+  await expect(rows(page).nth(0)).toHaveText(/^train\s*Transport\s*\$20\.00$/);
   // Home's recent list uses the same order.
   await page.getByRole('link', { name: 'Home' }).click();
   await expect(page.getByRole('region', { name: 'Recent expenses' }).getByRole('listitem').nth(0)).toContainText('Transport');
@@ -135,13 +136,13 @@ test('the edit sheet opens prefilled, with the category pressed, Save changes an
   await firstRun(page);
   await seed(page, { expenses: [{ amountCents: 6412, category: 'Dining out', date: '2027-03-12', note: 'birthday dinner' }] });
   await toHistory(page);
-  await openRow(page, 'Dining out, birthday dinner, $64.12');
+  await openRow(page, 'birthday dinner, Dining out, $64.12');
   await expect(page).toHaveURL(/#\/history\?sheet=edit&id=seed-expense-1$/);
   const sheet = editSheet(page);
   await expect(sheet.getByRole('heading', { name: 'Edit expense' })).toBeVisible();
   await expect(page.getByTestId('sheet-amount')).toHaveText('$64.12');
   await expect(sheet.getByRole('button', { name: /^Date:/ })).toHaveAccessibleName('Date: Fri, Mar 12');
-  await expect(sheet.getByRole('button', { name: /^Note:/ })).toHaveAccessibleName('Note: birthday dinner');
+  await expect(sheet.getByLabel('Title')).toHaveValue('birthday dinner');
   const tiles = sheet.getByRole('group', { name: 'Category' }).getByRole('button');
   await expect(tiles).toHaveText(['Groceries', 'Dining out', 'Transport']);
   await expect(tiles.nth(1)).toHaveAttribute('aria-pressed', 'true');
@@ -194,25 +195,46 @@ test('changing only the category moves the entry and saves on Save changes', asy
   await expect(editSheet(page)).toHaveCount(0);
   await expect(page.getByRole('status')).toHaveText(/^Updated \$40\.00 in Dining out\s*Undo$/);
   await expect(rows(page)).toHaveCount(1);
-  await expect(rows(page).nth(0)).toHaveAccessibleName('Dining out, snacks, $40.00');
+  await expect(rows(page).nth(0)).toHaveAccessibleName('snacks, Dining out, $40.00');
   await expect(rows(page).nth(0)).toBeFocused();
   expect(await storedExpenses(page)).toEqual([{ ...before[0]!, categoryId: expect.any(String) }]);
   expect((await storedExpenses(page))[0]!.categoryId).not.toBe(before[0]!.categoryId);
 });
 
-test('changing only the note saves the trimmed note', async ({ page }) => {
+test('a title can change but not go, and an old expense without one still saves', async ({ page }) => {
+  await firstRun(page);
+  await seed(page, { expenses: [
+    { amountCents: 4000, category: 'Groceries', date: '2027-03-17', note: 'weekly shop' },
+    { amountCents: 1000, category: 'Transport', date: '2027-03-16' },
+  ] });
+  await page.getByRole('link', { name: 'History' }).click();
+  await rows(page).nth(0).click();
+  await editSheet(page).getByLabel('Title').fill(' ');
+  await expect(saveButton(page)).toBeDisabled();
+  await expect(editSheet(page).getByText('Add a title to save')).toBeVisible();
+  await editSheet(page).getByLabel('Title').fill('big shop');
+  await saveButton(page).click();
+  await expect(rows(page).nth(0)).toHaveAccessibleName('big shop, Groceries, $40.00');
+  // Saved before titles were required: its category leads, and its amount can change without one.
+  await expect(rows(page).nth(1)).toHaveAccessibleName('Transport, $10.00');
+  await rows(page).nth(1).click();
+  await typeAmount(page, '5');
+  await saveButton(page).click();
+  await expect(rows(page).nth(1)).toHaveAccessibleName('Transport, $105.00');
+});
+
+test('changing only the title saves the trimmed title', async ({ page }) => {
   await firstRun(page);
   await seed(page, { expenses: [{ amountCents: 4000, category: 'Groceries', date: '2027-03-12' }] });
   const [before] = await storedExpenses(page);
   await toHistory(page);
   await openRow(page, /Groceries/);
-  await editSheet(page).getByRole('button', { name: 'Add note' }).click();
-  await page.getByLabel('Note').fill('  refund pending  ');
-  await page.getByLabel('Note').press('Enter');
+  await page.getByLabel('Title').fill('  refund pending  ');
+  await page.getByLabel('Title').press('Enter');
   await saveButton(page).click();
   // Dated outside today, so the toast names the date the way a save does.
   await expect(page.getByRole('status')).toHaveText(/^Updated \$40\.00 in Groceries for Mar 12\s*Undo$/);
-  await expect(rows(page).nth(0)).toHaveAccessibleName('Groceries, refund pending, $40.00');
+  await expect(rows(page).nth(0)).toHaveAccessibleName('refund pending, Groceries, $40.00');
   expect(await storedExpenses(page)).toEqual([{ ...before!, note: 'refund pending' }]);
 });
 
@@ -256,18 +278,17 @@ test('Undo after an edit restores every field, and the restored record survives 
   await page.getByRole('button', { name: 'Backspace' }).click();
   await editSheet(page).getByRole('button', { name: 'Transport', exact: true }).click();
   await pickDate(page, '2027-03-16');
-  await editSheet(page).getByRole('button', { name: /^Note:/ }).click();
-  await page.getByLabel('Note').fill('train');
-  await page.getByLabel('Note').press('Enter');
+  await page.getByLabel('Title').fill('train');
+  await page.getByLabel('Title').press('Enter');
   await saveButton(page).click();
   await expect(page.getByRole('status')).toHaveText(/^Updated \$64\.10 in Transport for yesterday\s*Undo$/);
   const edited = await storedExpenses(page);
   expect(edited).toEqual([{ ...before[0]!, amountCents: 6410, categoryId: expect.any(String), date: '2027-03-16', note: 'train' }]);
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(rows(page).nth(0)).toHaveAccessibleName('Groceries, weekly shop, $64.12');
+  await expect(rows(page).nth(0)).toHaveAccessibleName('weekly shop, Groceries, $64.12');
   await expect.poll(() => storedExpenses(page)).toEqual(before);
   await page.reload();
-  await expect(rows(page).nth(0)).toHaveAccessibleName('Groceries, weekly shop, $64.12');
+  await expect(rows(page).nth(0)).toHaveAccessibleName('weekly shop, Groceries, $64.12');
   expect(await storedExpenses(page)).toEqual(before);
 });
 
@@ -298,7 +319,7 @@ test('an entry in an archived category opens with that tile present and pressed'
     expenses: [{ amountCents: 1500, category: 'Transport', date: '2027-03-11', note: 'taxi' }],
   });
   await toHistory(page);
-  await openRow(page, 'Transport, taxi, $15.00');
+  await openRow(page, 'taxi, Transport, $15.00');
   const tiles = editSheet(page).getByRole('group', { name: 'Category' }).getByRole('button');
   await expect(tiles).toHaveText(['Groceries', 'Dining out', 'Transport']);
   await expect(tiles.nth(2)).toHaveAttribute('aria-pressed', 'true');
@@ -317,7 +338,7 @@ test('in an archived category, picking away and back re-disables Save, and anoth
   });
   const [before] = await storedExpenses(page);
   await toHistory(page);
-  await openRow(page, 'Transport, taxi, $15.00');
+  await openRow(page, 'taxi, Transport, $15.00');
   const tiles = editSheet(page).getByRole('group', { name: 'Category' }).getByRole('button');
   await tiles.nth(1).click();
   await expect(saveButton(page)).toBeEnabled();
@@ -332,7 +353,7 @@ test('in an archived category, picking away and back re-disables Save, and anoth
   const [after] = await storedExpenses(page);
   expect(after!.categoryId).not.toBe(before!.categoryId);
   expect(after).toEqual({ ...before!, categoryId: after!.categoryId });
-  await expect(rows(page).nth(0)).toHaveAccessibleName('Groceries, taxi, $15.00');
+  await expect(rows(page).nth(0)).toHaveAccessibleName('taxi, Groceries, $15.00');
   // The archived category is no longer anyone's: the add sheet hides it.
   await page.getByRole('button', { name: 'Add expense' }).click();
   await expect(page.getByRole('dialog', { name: 'Add expense' }).getByRole('group', { name: 'Tap a category to save' }).getByRole('button'))
@@ -350,15 +371,13 @@ test('Save changes re-disables when the date or the note is changed and changed 
   await expect(editSheet(page).getByRole('button', { name: /^Date:/ })).toHaveAccessibleName('Date: Fri, Mar 12');
   await expect(saveButton(page)).toBeDisabled();
 
-  await editSheet(page).getByRole('button', { name: /^Note:/ }).click();
-  const note = page.getByLabel('Note');
+  const note = page.getByLabel('Title');
   await note.fill('weekly shop and more');
   await note.press('Enter');
   await expect(saveButton(page)).toBeEnabled();
-  await editSheet(page).getByRole('button', { name: /^Note:/ }).click();
   // Spaces around the note do not count as a change: the saved note is trimmed.
-  await page.getByLabel('Note').fill(' weekly shop ');
-  await page.getByLabel('Note').press('Enter');
+  await page.getByLabel('Title').fill(' weekly shop ');
+  await page.getByLabel('Title').press('Enter');
   await expect(saveButton(page)).toBeDisabled();
 });
 
@@ -426,7 +445,7 @@ test('an entry dated into a later year stays reachable through Next month', asyn
   await expect(page.getByText('Upcoming month', { exact: true })).toBeVisible();
   await expect(page.getByText('days left')).toHaveCount(0);
   await expect(page.getByTestId('spent-line')).toHaveText('$40.00 spent of $1,800.00');
-  await expect(page.getByRole('region', { name: 'Recent expenses' }).getByRole('listitem')).toHaveText([/^Groceries\s*Sun, Mar 12, 2028, weekly shop\s*\$40\.00$/]);
+  await expect(page.getByRole('region', { name: 'Recent expenses' }).getByRole('listitem')).toHaveText([/^weekly shop\s*Sun, Mar 12, 2028, Groceries\s*\$40\.00$/]);
   await expect(next).toBeDisabled();
 
   // History shows the same month, under a heading with the year.
@@ -475,26 +494,26 @@ test('a future month whose last entry is deleted steps the view back to the curr
   await expect(h1).toHaveText(/March 2027/);
 });
 
-test('a long note wraps to two lines at most, and the color key sits on the name line', async ({ page }) => {
+test('a long title wraps to two lines at most, with the color key centered on it', async ({ page }) => {
   await firstRun(page);
   const long = 'Split with friends after the concert, tip included, and the parking that took forever to find near the venue downtown, ok';
   await seed(page, { expenses: [{ amountCents: 4000, category: 'Groceries', date: '2027-03-17', note: long }] });
   const measure = (selector: string) => page.locator(selector).first().evaluate((el) => {
     const key = el.querySelector('.key')!.getBoundingClientRect();
     const name = (el.querySelector('.name') ?? el.querySelector('.text p'))!.getBoundingClientRect();
-    const note = el.querySelector('.note, .sub')!;
-    const lineHeight = parseFloat(getComputedStyle(note).lineHeight);
-    return { keyMid: key.top + key.height / 2, nameMid: name.top + name.height / 2, noteLines: Math.round(note.getBoundingClientRect().height / lineHeight) };
+    const title = el.querySelector('.name')!;
+    const lineHeight = parseFloat(getComputedStyle(title).lineHeight);
+    return { keyMid: key.top + key.height / 2, nameMid: name.top + name.height / 2, titleLines: Math.round(title.getBoundingClientRect().height / lineHeight) };
   });
   const home = await measure('.home .recent .entries li');
-  expect(home.noteLines).toBe(2);
+  expect(home.titleLines).toBe(2);
   expect(Math.abs(home.keyMid - home.nameMid)).toBeLessThanOrEqual(1);
   await toHistory(page);
   const history = await measure('.history .entry');
-  expect(history.noteLines).toBe(2);
+  expect(history.titleLines).toBe(2);
   expect(Math.abs(history.keyMid - history.nameMid)).toBeLessThanOrEqual(1);
-  // The whole note still reaches a screen reader.
-  await expect(rows(page).nth(0)).toHaveAccessibleName(`Groceries, ${long}, $40.00`);
+  // The whole title still reaches a screen reader.
+  await expect(rows(page).nth(0)).toHaveAccessibleName(`${long}, Groceries, $40.00`);
 });
 
 test('each day heads its own card of rows, and a row\'s name sits as far from the card\'s top with or without a note', async ({ page }) => {
@@ -753,7 +772,7 @@ test('back then forward reopens the edit sheet on the same entry', async ({ page
   await expect(editSheet(page)).toBeVisible();
   await expect(page).toHaveURL(/#\/history\?sheet=edit&id=seed-expense-1$/);
   await expect(page.getByTestId('sheet-amount')).toHaveText('$40');
-  await expect(editSheet(page).getByRole('button', { name: /^Note:/ })).toHaveAccessibleName('Note: snacks');
+  await expect(editSheet(page).getByLabel('Title')).toHaveValue('snacks');
 });
 
 test('a hash-only link to an entry opens its edit sheet', async ({ page }) => {
@@ -786,9 +805,8 @@ test('a row tapped while an Undo is in flight opens on the restored entry, and a
   await rows(page).nth(0).click();
   await expect(editSheet(page)).toBeVisible();
   await expect(page.getByTestId('sheet-amount')).toHaveText('$40');
-  await editSheet(page).getByRole('button', { name: 'Add note' }).click();
-  await page.getByLabel('Note').fill('refund');
-  await page.getByLabel('Note').press('Enter');
+  await page.getByLabel('Title').fill('refund');
+  await page.getByLabel('Title').press('Enter');
   await saveButton(page).click();
   await expect(page.getByRole('status')).toHaveText(/^Updated \$40\.00 in Groceries\s*Undo$/);
   await expect.poll(() => storedExpenses(page)).toEqual([{ ...before[0]!, note: 'refund' }]);
@@ -811,9 +829,8 @@ test('a save in flight when its sheet closes is what the row reopens on, with no
   // The first save has landed by now; its toast never shows over the open sheet.
   await page.clock.runFor(100);
   await expect(page.locator('.toast')).toHaveText('');
-  await editSheet(page).getByRole('button', { name: 'Add note' }).click();
-  await page.getByLabel('Note').fill('two items');
-  await page.getByLabel('Note').press('Enter');
+  await page.getByLabel('Title').fill('two items');
+  await page.getByLabel('Title').press('Enter');
   await expect(page.locator('.toast')).toHaveText('');
   await saveButton(page).click();
   await expect(page.getByRole('status')).toHaveText(/^Updated \$401\.00 in Groceries\s*Undo$/);
@@ -832,9 +849,8 @@ async function saveThenForward(page: Page) {
   await expect(editSheet(page)).toBeVisible();
 }
 async function addNote(page: Page, note: string) {
-  await editSheet(page).getByRole('button', { name: 'Add note' }).click();
-  await page.getByLabel('Note').fill(note);
-  await page.getByLabel('Note').press('Enter');
+  await page.getByLabel('Title').fill(note);
+  await page.getByLabel('Title').press('Enter');
 }
 
 test('a sheet reopened by forward, saved before an earlier save lands, keeps that save', async ({ page }) => {

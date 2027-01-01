@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { firstRun, typeAmount } from './helpers';
+import { firstRun, typeAmount, typeTitle } from './helpers';
 
 // Android can pause a background tab at any moment. One paused part way through reading the store keeps
 // its transaction open, and every save in the copy on screen waits behind it (about 20 s on the Pixel,
@@ -22,6 +22,7 @@ async function secondCopy(page: Page) {
 async function addExpense(page: Page, amount: string) {
   await page.getByRole('button', { name: 'Add expense' }).click();
   await typeAmount(page, amount);
+  await typeTitle(page);
   await page.getByRole('dialog').getByRole('button', { name: 'Groceries', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }

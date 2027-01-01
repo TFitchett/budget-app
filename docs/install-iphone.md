@@ -25,7 +25,8 @@ You can change all of this later in **Settings**. To add a category you missed, 
 
 1. Tap the green plus button.
 2. Type the amount.
-3. Tap a category. The expense saves.
+3. Tap **Title** and type what it was for, then tap the keyboard's done key.
+4. Tap a category. The expense saves.
 
 To take it back, tap **Undo** within 5 seconds. To fix it later, tap **History**, then the expense. For something you split with a paired phone, tap **Shared** first and enter the whole amount.
 

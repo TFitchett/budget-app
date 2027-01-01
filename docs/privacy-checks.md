@@ -72,7 +72,7 @@ It prints every request, so you can read the list. This catches a request that h
 
 Paths the session does not take include renaming, reordering or archiving a category, editing or deleting a sweep, **Protect storage**, the update banner and its **Reload**, and the error messages shown when a save fails.
 
-`shared` pairs two browsers through the server's real code. It checks that a paired session contacts only the app's address and the sync server, and that nothing it sends holds a readable name, note, amount or the code. In WebKit these tests run without the service worker, because the test tool cannot stand in for the server there.
+`shared` pairs two browsers through the server's real code. It checks that a paired session contacts only the app's address and the sync server, and that nothing it sends holds a readable name, title, amount or the code. In WebKit these tests run without the service worker, because the test tool cannot stand in for the server there.
 
 `worker` compares the service worker with a copy a person has reviewed, and fails on any added code. `offline` checks the app starts, saves, edits and deletes with the network off.
 

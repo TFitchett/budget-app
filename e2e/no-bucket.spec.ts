@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { firstRun, open, seed, storedSettings, typeAmount } from './helpers';
+import { firstRun, open, seed, storedSettings, typeAmount, typeTitle } from './helpers';
 
 const track = (page: Page) => page.getByRole('checkbox', { name: 'Just track my spending' });
 const spent = (page: Page) => page.getByTestId('spent-figure');
@@ -17,6 +17,7 @@ async function trackOnly(page: Page) {
 async function add(page: Page, amount: string) {
   await page.getByRole('button', { name: 'Add expense' }).click();
   await typeAmount(page, amount);
+  await typeTitle(page);
   await page.getByRole('dialog').getByRole('button', { name: 'Groceries', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }

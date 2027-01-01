@@ -1,11 +1,12 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { firstRun, open, seed, slowWrites, storedCategories, storedExpenses, storedSettings, storedSweeps, typeAmount } from './helpers';
+import { firstRun, open, seed, slowWrites, storedCategories, storedExpenses, storedSettings, storedSweeps, typeAmount, typeTitle } from './helpers';
 
 test('a backup restores into an empty app', async ({ page, browser }) => {
   await firstRun(page);
   await page.getByRole('button', { name: 'Add expense' }).click();
   await typeAmount(page, '12.50');
+  await typeTitle(page);
   await page.getByRole('button', { name: 'Dining out', exact: true }).click();
   await page.goto('./#/backup');
   await page.evaluate(() => { Object.defineProperty(navigator, 'canShare', { value: () => false }); }); // force the download path
@@ -238,7 +239,7 @@ test('Export CSV downloads the expenses and leaves the backup age alone', async 
   expect(file.name).toBe('budget-expenses-2027-03-17.csv');
   // A byte-order mark first, so desktop spreadsheets read accents and emoji as UTF-8.
   expect(file.text.charCodeAt(0)).toBe(0xfeff);
-  expect(file.text.slice(1).split('\r\n')).toEqual(['date,amount,category,note', '2027-03-17,12.50,Dining out,"lunch, with tip"']);
+  expect(file.text.slice(1).split('\r\n')).toEqual(['date,amount,category,title', '2027-03-17,12.50,Dining out,"lunch, with tip"']);
   await exportDone(page, 'Export CSV');
   expect((await storedSettings(page)).lastBackupAt).toBe('2027-03-05');
   await expect(main(page).getByText('Last backup 12 days ago')).toBeVisible();
@@ -255,7 +256,7 @@ test('an app with nothing logged still exports a backup, a copy and a CSV', asyn
   expect(parsed.categories).toHaveLength(3);
   await expect(toast(page)).toHaveText('Backup exported');
   const csv = await downloadFrom(page, 'Export CSV');
-  expect(csv.text).toBe('\ufeffdate,amount,category,note');
+  expect(csv.text).toBe('\ufeffdate,amount,category,title');
   if (browserName === 'webkit') {
     // Playwright's WebKit cannot grant clipboard-read, so the clipboard is read through a stub there.
     await page.evaluate(() => {
@@ -625,6 +626,7 @@ test('the review counts what leaves the phone, how much of it the backup holds, 
   // The same day, an hour later, one more expense: the backup was made today, and still lacks it.
   await page.getByRole('button', { name: 'Add expense' }).click();
   await typeAmount(page, '7');
+  await typeTitle(page);
   await page.getByRole('button', { name: 'Transport', exact: true }).click();
   await expect(toast(page)).toContainText('Added $7.00');
   await chooseFile(page, mine.text);
@@ -746,6 +748,7 @@ test.describe('two open copies of the app', () => {
     // Leave a toast with an Undo showing in B.
     await b.getByRole('button', { name: 'Add expense' }).click();
     await typeAmount(b, '3');
+    await typeTitle(b);
     await b.getByRole('button', { name: 'Groceries', exact: true }).click();
     await expect(b.getByRole('status').getByRole('button', { name: 'Undo' })).toBeVisible();
 
@@ -776,6 +779,7 @@ test.describe('two open copies of the app', () => {
     const b = await secondCopy(page);
     await page.getByRole('button', { name: 'Add expense' }).click();
     await typeAmount(page, '10');
+    await typeTitle(page);
     await page.getByRole('button', { name: 'Transport', exact: true }).click();
     await expect(page.getByTestId('spent-line')).toHaveText('$77.40 spent of $1,800.00');
     await expect(b.getByTestId('spent-line')).toHaveText('$77.40 spent of $1,800.00');
@@ -831,9 +835,11 @@ test.describe('two open copies of the app', () => {
     await b.getByRole('button', { name: 'Add expense' }).click();
     const sheet = b.getByRole('dialog', { name: 'Add expense' });
     await typeAmount(b, '42');
+    await typeTitle(b);
 
     await page.getByRole('button', { name: 'Add expense' }).click();
     await typeAmount(page, '10');
+    await typeTitle(page);
     await page.getByRole('button', { name: 'Transport', exact: true }).click();
     await expect(page.getByTestId('spent-line')).toHaveText('$77.40 spent of $1,800.00');
     // B has re-read the store (its Home, behind the sheet, shows A's save) and kept its sheet.
@@ -854,10 +860,12 @@ test.describe('two open copies of the app', () => {
     const b = await secondCopy(page);
     await b.getByRole('button', { name: 'Add expense' }).click();
     await typeAmount(b, '3');
+    await typeTitle(b);
     await b.getByRole('button', { name: 'Groceries', exact: true }).click();
     await expect(b.getByRole('status').getByRole('button', { name: 'Undo' })).toBeVisible();
     await page.getByRole('button', { name: 'Add expense' }).click();
     await typeAmount(page, '10');
+    await typeTitle(page);
     await page.getByRole('button', { name: 'Transport', exact: true }).click();
     await expect(b.getByTestId('spent-line')).toHaveText('$80.40 spent of $1,800.00');
     await expect(b.getByRole('status')).toHaveText('Added $3.00 to Groceries');
@@ -927,6 +935,7 @@ test.describe('two open copies of the app', () => {
     const c = await secondCopy(page);
     await c.getByRole('button', { name: 'Add expense' }).click();
     await typeAmount(c, '6');
+    await typeTitle(c);
     const d = await secondCopy(page);
     await d.getByRole('link', { name: /Savings/ }).click();
     await d.getByRole('button', { name: 'Add sweep' }).click();

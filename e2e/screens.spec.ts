@@ -1,5 +1,5 @@
 import { devices, expect, test, type Page } from '@playwright/test';
-import { firstRun, open, seed, typeAmount, type SeedExpense, type SeedInput } from './helpers';
+import { firstRun, open, seed, typeAmount, typeTitle, type SeedExpense, type SeedInput } from './helpers';
 import { createPair, openSharing, syncServer, tab } from './sync-server';
 import { twoVersions } from './versions';
 
@@ -164,6 +164,7 @@ test.describe('@shots', () => {
 
     await page.getByRole('button', { name: 'Add expense' }).click();
     await typeAmount(page, '12.50');
+    await typeTitle(page);
     await page.getByRole('button', { name: 'Groceries', exact: true }).click();
     await expect(toast(page)).toContainText('Added $12.50 to Groceries');
     await expect(sheet(page)).toHaveCount(0);
@@ -263,9 +264,8 @@ test.describe('@shots', () => {
     await shoot(page, 'sheet-add-date');
     await sheet(page).getByRole('button', { name: 'Yesterday' }).click();
 
-    await sheet(page).getByRole('button', { name: 'Add note' }).click();
-    await sheet(page).getByLabel('Note').fill('Lunch with Sam');
-    await shoot(page, 'sheet-add-note');
+    await typeTitle(page, 'Lunch with Sam');
+    await shoot(page, 'sheet-add-title', { small: true });
     await page.keyboard.press('Enter');
 
     await page.evaluate(() => {
@@ -303,12 +303,13 @@ test.describe('@shots', () => {
     await page.locator('main.history').getByRole('button', { name: /Birthday card/ }).scrollIntoViewIfNeeded();
     await shoot(page, 'history-long-note', { bottom: false });
 
-    await page.locator('main.history').getByRole('button', { name: /^Dining out, lunch/ }).click();
+    await page.locator('main.history').getByRole('button', { name: /^lunch, Dining out/ }).click();
     await expect(sheet(page)).toBeVisible();
     await expect(sheet(page).getByRole('button', { name: 'Save changes' })).toBeDisabled();
     await shoot(page, 'sheet-edit-unchanged', { small: true });
     await page.getByRole('button', { name: 'Backspace' }).click();
     await typeAmount(page, '5');
+    await typeTitle(page);
     await sheet(page).getByRole('button', { name: 'Groceries', exact: true }).click();
     await expect(sheet(page).getByRole('button', { name: 'Save changes' })).toBeEnabled();
     await shoot(page, 'sheet-edit-changed', { small: true });
@@ -451,8 +452,7 @@ test.describe('@shots', () => {
       await tab(page, 'Shared');
       await page.getByRole('button', { name: 'Add expense' }).click();
       await typeAmount(page, amount);
-      await page.getByRole('button', { name: 'Add note' }).click();
-      await page.getByLabel('Note').fill(note);
+      await typeTitle(page, note);
       await page.keyboard.press('Enter');
       await change?.();
       await sheet(page).getByRole('button', { name: category, exact: true }).click();

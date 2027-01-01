@@ -1,7 +1,7 @@
 import { chromium, expect, test as base, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
 import { SYNC_SERVER } from '../src/shared/config';
 import { pairKeys, seal } from '../src/shared/seal';
-import { firstRun, storedExpenses, typeAmount } from './helpers';
+import { firstRun, storedExpenses, typeAmount, typeTitle } from './helpers';
 import { createPair, joinPair, openSharing, refresh, syncServer, tab } from './sync-server';
 
 type Phones = { server: ReturnType<typeof syncServer>; alex: Page; sam: Page; code: string };
@@ -34,6 +34,7 @@ async function addShared(page: Page, amount: string, category: string, change?: 
   await tab(page, 'Shared');
   await page.getByRole('button', { name: 'Add expense' }).click();
   await typeAmount(page, amount);
+  await typeTitle(page);
   await change?.();
   await page.getByRole('button', { name: category, exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -44,6 +45,7 @@ test('a dinner paid by one lands half in each budget, and paying it off clears b
   await tab(alex, 'Home');
   await alex.getByRole('button', { name: 'Add expense' }).click();
   await typeAmount(alex, '80');
+  await typeTitle(alex, 'Birthday dinner');
   await expect(chip(alex, 'Shared')).toHaveAttribute('aria-pressed', 'false');
   await chip(alex, 'Shared').click();
   await expect(alex.getByRole('dialog')).toContainText('Your share $40.00, Sam\'s $40.00');
@@ -56,7 +58,7 @@ test('a dinner paid by one lands half in each budget, and paying it off clears b
   await tab(sam, 'Shared');
   await refresh(sam);
   await expect(sam.getByTestId('balance')).toHaveText('You owe Alex $40.00');
-  await expect(rows(sam)).toHaveAccessibleName('Dining out, $80.00. Mar 17. Alex paid. Your share $40.00, Alex\'s $40.00.');
+  await expect(rows(sam)).toHaveAccessibleName('Birthday dinner, $80.00. Mar 17. Alex paid. Your share $40.00, Alex\'s $40.00.');
   await tab(sam, 'Home');
   await expect(sam.getByTestId('left-figure')).toHaveText('$960.00');
 
@@ -103,7 +105,7 @@ test('either phone edits or deletes, History opens the shared one, and Undo trav
   await tab(sam, 'History');
   await refresh(sam);
   const row = sam.locator('main.history').getByRole('list').getByRole('button');
-  await expect(row).toHaveAccessibleName('Groceries, $40.00');
+  await expect(row).toHaveAccessibleName('Lunch, Groceries, $40.00');
   await row.click();
   await expect(sam.getByRole('dialog', { name: 'Edit shared expense' })).toBeVisible();
   await expect(sam.getByTestId('sheet-amount')).toHaveText('$80');
@@ -112,11 +114,11 @@ test('either phone edits or deletes, History opens the shared one, and Undo trav
   await typeAmount(sam, '90');
   await sam.getByRole('button', { name: 'Fun', exact: true }).click();
   await sam.getByRole('button', { name: 'Save changes' }).click();
-  await expect(row).toHaveAccessibleName('Fun, $45.00');
+  await expect(row).toHaveAccessibleName('Lunch, Fun, $45.00');
   await expect(row).toBeFocused();
 
   await refresh(alex);
-  await expect(rows(alex)).toHaveAccessibleName(/^Groceries, \$90\.00/);
+  await expect(rows(alex)).toHaveAccessibleName(/^Lunch, \$90\.00/);
   await rows(alex).click();
   await alex.getByRole('button', { name: 'Delete' }).click();
   await expect(alex.getByTestId('balance')).toHaveText('All settled');
@@ -125,7 +127,7 @@ test('either phone edits or deletes, History opens the shared one, and Undo trav
   await toast(alex).getByRole('button', { name: 'Undo' }).click();
   await expect(alex.getByTestId('balance')).toHaveText('Sam owes you $45.00');
   await refresh(sam);
-  await expect(row).toHaveAccessibleName('Groceries, $45.00');
+  await expect(row).toHaveAccessibleName('Lunch, Groceries, $45.00');
 });
 
 test('a share added without a connection waits, says so, survives a restart and then goes out', async ({ phones: { server, alex, sam } }) => {
@@ -188,7 +190,7 @@ test('nothing readable leaves the phone, and a third phone or a wrong code gets 
   await addShared(alex, '80', 'Dining out');
   await expect(alex.locator('main.shared')).toContainText('Last synced at');
   const sent = server.state.requests.map((r) => r.body).join('\n');
-  for (const secret of ['Alex', 'Sam', 'Dining', '8000', '4000', code, code.replaceAll('-', '')]) expect(sent).not.toContain(secret);
+  for (const secret of ['Alex', 'Sam', 'Dining', 'Lunch', '8000', '4000', code, code.replaceAll('-', '')]) expect(sent).not.toContain(secret);
 
   const context = await browser.newContext(contextOptions);
   await server.attach(context);

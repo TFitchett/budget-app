@@ -57,7 +57,7 @@ export function Shared({ book, link, today, problem, syncing, onSync, onPayOff, 
 
       {months.length === 0 ? (
         <section class="card empty">
-          <p>Nothing shared yet. Tap the plus button, enter the whole amount, then tap a category.</p>
+          <p>Nothing shared yet. Tap the plus button, enter the whole amount and a title, then tap a category.</p>
         </section>
       ) : months.map((m) => (
         <section key={m.month} class="month">

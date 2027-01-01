@@ -84,13 +84,13 @@ export function History({ data, today, month, last, onMonth, onOpen, busy }: {
                     class="listrow entry"
                     data-entry={e.id}
                     aria-busy={busy === e.id ? 'true' : undefined}
-                    aria-label={[name, e.note, amount].filter(Boolean).join(', ')}
+                    aria-label={[e.note, name, amount].filter(Boolean).join(', ')}
                     onClick={() => onOpen(e.id)}
                   >
                     <span class="key" style={{ background: sliceColor(category?.colorIndex ?? null) }} />
                     <span class="text">
-                      <span class="name">{name}</span>
-                      {e.note && <span class="sub">{e.note}</span>}
+                      <span class="name">{e.note || name}</span>
+                      {e.note && <span class="sub">{name}</span>}
                     </span>
                     <span class="amt">{amount}</span>
                   </button>

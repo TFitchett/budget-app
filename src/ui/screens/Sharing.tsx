@@ -156,7 +156,7 @@ function Unpaired({ book, actions, attempt }: { book: SharedBook | null; actions
           <Problem>{problem?.at === 'join' && problem.text}</Problem>
         </form>
       </section>
-      <p class="help foot">Shared expenses, their notes and both names leave this phone, encrypted. The rest of your budget stays here.</p>
+      <p class="help foot">Shared expenses, their titles and notes, and both names leave this phone, encrypted. The rest of your budget stays here.</p>
     </>
   );
 }
@@ -224,7 +224,7 @@ function Paired({ book, link, actions, attempt, showToast }: { book: SharedBook;
             <label class="choice track">
               <input type="checkbox" checked={link.hideDetails} onChange={(e) => { void attempt(() => actions.shared.setLink({ hideDetails: e.currentTarget.checked })); }} />
               <span class="box" aria-hidden="true"><Icon name="check" /></span>
-              <span class="name">Hide the amount and note</span>
+              <span class="name">Hide the amount and title</span>
             </label>
             <div class="stack"><button type="button" class="outline" onClick={turnOff}>Turn off notifications</button></div>
           </>

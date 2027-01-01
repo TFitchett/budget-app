@@ -182,3 +182,8 @@ export async function slowWrites(page: Page, ms = 1500) {
 export async function typeAmount(page: Page, amount: string) {
   for (const ch of amount) await page.getByRole('button', { name: ch === '.' ? 'Decimal point' : ch, exact: true }).click();
 }
+
+/** Fills an expense's title, which a save needs. */
+export async function typeTitle(page: Page, title = 'Lunch') {
+  await page.getByRole('dialog').getByLabel('Title').fill(title);
+}

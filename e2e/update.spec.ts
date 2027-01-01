@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { FIXED_NOW, firstRun, typeAmount } from './helpers';
+import { FIXED_NOW, firstRun, typeAmount, typeTitle } from './helpers';
 import { twoVersions } from './versions';
 
 /** Opens a copy of the app and waits until the service worker controls it. */
@@ -37,6 +37,7 @@ test('a new version waits behind Update ready, and Reload brings it to every ope
     await firstRun(page);
     await page.getByRole('button', { name: 'Add expense' }).click();
     await typeAmount(page, '12.50');
+    await typeTitle(page);
     await page.getByRole('button', { name: 'Dining out', exact: true }).click();
     await expect(page.getByTestId('left-figure')).toHaveText('$1,787.50');
     // The saved sheet has left the address before the reload (a cold load would drop it anyway).
@@ -68,12 +69,14 @@ test('a new version waits behind Update ready, and Reload brings it to every ope
     await other.getByRole('button', { name: 'Add expense' }).click();
     const otherSheet = other.getByRole('dialog', { name: 'Add expense' });
     await typeAmount(other, '12.5');
+    await typeTitle(other, 'Coffee');
     await expect(otherSheet.getByTestId('sheet-amount')).toHaveText('$12.5');
 
     await banner(page).getByRole('button', { name: 'Reload' }).click();
     // This copy reloads at once. The other keeps its sheet and what was typed, on the first version...
     await expect(page.locator('meta[name="version"]')).toHaveAttribute('content', 'second');
     await expect(otherSheet.getByTestId('sheet-amount')).toHaveText('$12.5');
+    await expect(otherSheet.getByLabel('Title')).toHaveValue('Coffee');
     await expect(other.locator('meta[name="version"]')).toHaveCount(0);
     // ...until the sheet closes, here by saving the entry; then it reloads, with the entry kept.
     await otherSheet.getByRole('button', { name: 'Dining out', exact: true }).click();

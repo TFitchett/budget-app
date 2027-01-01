@@ -11,7 +11,7 @@ import { upsert } from '../ui/records';
  */
 export interface Link {
   code: string; device: string; cursor: number; lastSyncAt: number | null;
-  /** Notifications: whether this phone asked for them, and whether they leave out the amount and note. */
+  /** Notifications: whether this phone asked for them, and whether they leave out the amount and title. */
   notify: boolean; hideDetails: boolean;
 }
 

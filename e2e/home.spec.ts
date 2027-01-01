@@ -239,11 +239,11 @@ test('recent entries show the latest five, newest first, with See all', async ({
   const recent = page.getByRole('region', { name: 'Recent expenses' });
   const rows = recent.getByRole('listitem');
   await expect(rows).toHaveCount(5);
-  await expect(rows.nth(0)).toHaveText(/^Dining out\s*Today, Lunch\s*\$12\.50$/);
-  await expect(rows.nth(1)).toHaveText(/^Groceries\s*Today, Market\s*\$64\.12$/);
-  await expect(rows.nth(2)).toHaveText(/^Dining out\s*Yesterday, Dinner\s*\$18\.40$/);
+  await expect(rows.nth(0)).toHaveText(/^Lunch\s*Today, Dining out\s*\$12\.50$/);
+  await expect(rows.nth(1)).toHaveText(/^Market\s*Today, Groceries\s*\$64\.12$/);
+  await expect(rows.nth(2)).toHaveText(/^Dinner\s*Yesterday, Dining out\s*\$18\.40$/);
   await expect(rows.nth(3)).toHaveText(/^Groceries\s*Fri, Mar 12\s*\$40\.00$/);
-  await expect(rows.nth(4)).toHaveText(/^Transport\s*Tue, Mar 9, Bus pass\s*\$30\.00$/);
+  await expect(rows.nth(4)).toHaveText(/^Bus pass\s*Tue, Mar 9, Transport\s*\$30\.00$/);
   const seeAll = recent.getByRole('link', { name: 'See all' });
   await expect(seeAll).toHaveAttribute('href', '#/history');
   await seeAll.click();

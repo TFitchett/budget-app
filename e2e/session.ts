@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { firstRun, typeAmount } from './helpers';
+import { firstRun, typeAmount, typeTitle } from './helpers';
 
 const backupMain = (page: Page) => page.locator('main.backup');
 const backupButton = (page: Page, name: string) => backupMain(page).getByRole('button', { name, exact: true });
@@ -33,10 +33,12 @@ export async function fullSession(page: Page, browserName: string) {
   // Home
   await page.getByRole('button', { name: 'Add expense' }).click();
   await typeAmount(page, '12.50');
+  await typeTitle(page);
   await page.getByRole('button', { name: 'Dining out', exact: true }).click();
   await expect(page.getByTestId('left-figure')).toHaveText('$1,787.50');
   await page.getByRole('button', { name: 'Add expense' }).click();
   await typeAmount(page, '40');
+  await typeTitle(page);
   await page.getByRole('button', { name: 'Groceries', exact: true }).click();
   await expect(page.getByTestId('left-figure')).toHaveText('$1,747.50');
   await page.getByRole('button', { name: 'Previous month' }).click();
@@ -51,7 +53,7 @@ export async function fullSession(page: Page, browserName: string) {
   await page.getByRole('button', { name: 'Backspace' }).click();
   await typeAmount(page, '25');
   await page.getByRole('button', { name: 'Save changes' }).click();
-  await expect(historyRows(page).filter({ hasText: 'Groceries' })).toHaveAccessibleName('Groceries, $25.00');
+  await expect(historyRows(page).filter({ hasText: 'Groceries' })).toHaveAccessibleName('Lunch, Groceries, $25.00');
   await historyRows(page).filter({ hasText: 'Dining out' }).click();
   await page.getByRole('button', { name: 'Delete' }).click();
   await expect(historyRows(page)).toHaveCount(1);

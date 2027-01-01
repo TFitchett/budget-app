@@ -135,12 +135,13 @@ export function Home({ data, today, month, current, last, onMonth }: {
           <ul class="entries">
             {recent.map((e) => {
               const when = dayLabel(e.date, today);
+              const category = byId.get(e.categoryId)?.name ?? 'No category';
               return (
                 <li key={e.id} class="listrow">
                   <span class="key" style={{ background: keyColor(e.categoryId) }} />
                   <div class="text">
-                    <p class="name">{byId.get(e.categoryId)?.name}</p>
-                    <p class="sub">{e.note ? `${when}, ${e.note}` : when}</p>
+                    <p class="name">{e.note || category}</p>
+                    <p class="sub">{e.note ? `${when}, ${category}` : when}</p>
                   </div>
                   <p class="amt">{formatCents(e.amountCents)}</p>
                 </li>

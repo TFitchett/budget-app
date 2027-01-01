@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { firstRun, seed, slowWrites, storedCategories, typeAmount } from './helpers';
+import { firstRun, seed, slowWrites, storedCategories, typeAmount, typeTitle } from './helpers';
 
 test('a new category appears on the tiles and an archived one leaves them', async ({ page }) => {
   await firstRun(page);
@@ -178,6 +178,7 @@ test('a renamed category shows its new name everywhere', async ({ page }) => {
   await expect(historyRows.first()).toHaveAccessibleName('Food shop, $40.00');
   await page.getByRole('button', { name: 'Add expense' }).click();
   await typeAmount(page, '5');
+  await typeTitle(page);
   await page.getByRole('button', { name: 'Food shop', exact: true }).click();
   await expect(status(page)).toHaveText(/^Added \$5\.00 to Food shop\s*Undo$/);
 });

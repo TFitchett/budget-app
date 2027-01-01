@@ -1,10 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
-import { firstRun, seed, slowWrites, storedSettings, typeAmount } from './helpers';
+import { firstRun, seed, slowWrites, storedSettings, typeAmount, typeTitle } from './helpers';
 
 test('a goal edit changes the left figure on Home', async ({ page }) => {
   await firstRun(page);
   await page.getByRole('button', { name: 'Add expense' }).click();
   await typeAmount(page, '300');
+  await typeTitle(page);
   await page.getByRole('button', { name: 'Groceries', exact: true }).click();
   await expect(page.getByTestId('left-figure')).toHaveText('$1,500.00');
 
@@ -51,7 +52,7 @@ test('Settings shows the bucket, categories, backup and about sections', async (
   await expect(page.getByText('Applies to March and later months. Earlier months keep their bucket.')).toBeVisible();
   await expect(page.getByRole('link', { name: /Categories/ })).toHaveAccessibleName('Categories 3 categories');
   await expect(page.getByRole('link', { name: /Backup/ })).toHaveAccessibleName('Backup No backup yet');
-  await expect(settingsMain(page).getByRole('definition')).toHaveText('1.2.0');
+  await expect(settingsMain(page).getByRole('definition')).toHaveText('1.3.0');
   await expect(settingsMain(page).getByRole('term')).toHaveText('Version');
   await expect(page.getByText('Everything stays on this phone.')).toBeVisible();
 

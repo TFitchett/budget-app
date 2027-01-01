@@ -2,7 +2,7 @@
 
 ## About Budget
 
-Budget tracks one person's spending against a monthly bucket. You set the bucket by hand, log each purchase in two taps plus the amount digits, and the home screen shows what is left, what you spent and where it went. It is built for two phones, a Pixel 9 Pro and an iPhone 17 Pro, each with a separate budget. You install it from a web address, with no app store.
+Budget tracks one person's spending against a monthly bucket. You set the bucket by hand, log each purchase with an amount, a title and a category, and the home screen shows what is left, what you spent and where it went. It is built for two phones, a Pixel 9 Pro and an iPhone 17 Pro, each with a separate budget. You install it from a web address, with no app store.
 
 Budget leaves these out on purpose:
 
@@ -58,7 +58,7 @@ If copying fails, the app shows the text under **Backup text to copy**, already 
 
 ## Daily use
 
-- **Log an expense:** tap the raised plus button in the tab bar (**Add expense**), type the amount, and tap a category. The expense saves at once, and **Undo** shows for 5 seconds. For another day or a note, tap **Today** or **Add note** before the category.
+- **Log an expense:** tap the raised plus button in the tab bar (**Add expense**), type the amount, tap **Title** and say what it was for, and tap a category. The expense saves at once, and **Undo** shows for 5 seconds. For another day, tap **Today** before the category. **Home** and **History** list each expense by its title. An expense saved before titles were required shows its category instead, until you add one.
 - **Share an expense:** set up [shared expenses](#shared-expenses) once. Then tap **Shared** on the expense sheet before the category, and enter the whole amount.
 - **Fix or delete an expense:** tap **History**, tap the expense, then change it and tap **Save changes**, or tap **Delete**. A refund is an edit or a delete of the original expense.
 - **Log a savings sweep:** on Home, tap the **Savings** card, then **Add sweep**. Type the amount and tap **Save sweep**.
@@ -78,7 +78,7 @@ Two phones can split expenses. Each budget counts only its owner's share, and bo
 
 ### Use it
 
-- **Add:** tap the plus button on the **Shared** tab, or tap **Shared** on any new expense. Enter the whole amount. Tap **You paid** to change who paid, and **50/50** to change the split by percent or dollars. Then tap a category. The payer takes an odd cent.
+- **Add:** tap the plus button on the **Shared** tab, or tap **Shared** on any new expense. Enter the whole amount and a title. Tap **You paid** to change who paid, and **50/50** to change the split by percent or dollars. Then tap a category. The payer takes an odd cent.
 - **On the other phone:** the expense arrives in the category with the same name, and the app adds that category if it is missing. A category you change stays changed on your phone only.
 - **Edit or delete:** either person can, from **Shared** or **History**, and both phones follow. If both edit the same expense before syncing, the last edit to reach the server wins.
 - **Pay off:** tap **Mark as paid off**. For part of the balance, change the amount first. This records a payment you made elsewhere. It moves no money and counts in neither budget.
@@ -165,13 +165,13 @@ The banner appears once the new version has downloaded. If it does not appear, c
 
 Every personal expense, sweep, category and bucket stays in the phone's storage for the app's address. That data leaves the phone only through an export you start: **Export backup**, **Export CSV** or **Copy backup as text**.
 
-Once you pair two phones, these also leave the phone: each shared expense with its note, date, category name and shares, each payoff, and the two names. The phone encrypts them first, with a key made from the pairing code. The server gets neither the code nor the key. It can see when a phone syncs, how much it sends and its internet address. Apple or Google delivers each notification, also encrypted, and can see that one was sent. A phone that never pairs contacts only the app's own address.
+Once you pair two phones, these also leave the phone: each shared expense with its title, date, category name and shares, each payoff, and the two names. The phone encrypts them first, with a key made from the pairing code. The server gets neither the code nor the key. It can see when a phone syncs, how much it sends and its internet address. Apple or Google delivers each notification, also encrypted, and can see that one was sent. A phone that never pairs contacts only the app's own address.
 
 Three checks back this up:
 
 - **Code scan** (`npm run check:no-ai`): reads the source and the build and fails on any known way of reaching the network, any AI service name, and any outside address other than the sync server's.
 - **Content security policy** (`npm run e2e -- csp`): the build writes a rule into the page that makes the phone's browser refuse anything from another address, except calls to the sync server, while the app is open, and the test proves the browser enforces it.
-- **Runtime capture** (`npm run e2e -- network worker offline`): records every request in a full test session in Chromium and WebKit and fails unless each one is a plain request for the app's own files. `shared` does the same for a paired session, which may also contact the sync server, and checks that what it sends holds no readable name, note or amount.
+- **Runtime capture** (`npm run e2e -- network worker offline`): records every request in a full test session in Chromium and WebKit and fails unless each one is a plain request for the app's own files. `shared` does the same for a paired session, which may also contact the sync server, and checks that what it sends holds no readable name, title or amount.
 
 The checks show that the code contains no known route off the phone and that the page cannot reach another site apart from the sync server. They cannot prove that no data leaves: code written to hide from the scan could send data to the app's own address on a path the test session does not take, and only a manual capture on the phone watches the real device. [`docs/privacy-checks.md`](docs/privacy-checks.md) says what each check proves and misses, and how to run the manual capture on each phone.
 

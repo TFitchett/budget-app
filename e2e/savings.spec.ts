@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { firstRun, seed, slowWrites, storedSweeps, typeAmount } from './helpers';
+import { firstRun, seed, slowWrites, storedSweeps, typeAmount, typeTitle } from './helpers';
 
 test('a sweep adds to the tallies and leaves the bucket alone', async ({ page }) => {
   await firstRun(page);
@@ -635,6 +635,7 @@ test('the Add expense button works from Savings and leaves Savings behind', asyn
 
   await addExpense.click();
   await typeAmount(page, '12');
+  await typeTitle(page);
   await page.getByRole('button', { name: 'Groceries', exact: true }).click();
   await expect(page.getByRole('status')).toHaveText(/^Added \$12\.00 to Groceries\s*Undo$/);
   await expect(page).toHaveURL(/#\/savings$/);

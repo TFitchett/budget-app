@@ -4,6 +4,7 @@ export type Cents = number;      // always an integer
 export type LocalDate = string;  // 'YYYY-MM-DD', local calendar date
 export type YearMonth = string;  // 'YYYY-MM'
 
+/** `note` is the expense's title. It keeps its first name so backups and paired phones stay compatible. */
 export interface Expense { id: string; amountCents: Cents; categoryId: string; date: LocalDate; note: string; createdAt: number }
 export interface Sweep { id: string; amountCents: Cents; date: LocalDate; note: string; createdAt: number }
 export interface Category { id: string; name: string; colorIndex: number; order: number; archived: boolean }

@@ -1,7 +1,7 @@
 import { expect, test, type APIResponse, type Page } from '@playwright/test';
 import { readdir } from 'node:fs/promises';
 import { SYNC_SERVER } from '../src/shared/config';
-import { firstRun, open, typeAmount } from './helpers';
+import { firstRun, open, typeAmount, typeTitle } from './helpers';
 
 /** The policy the build writes into index.html, word for word. */
 const POLICY = `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' ${SYNC_SERVER}; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'`;
@@ -144,6 +144,7 @@ test('first run asks once for persistent storage and never waits for the answer'
   await expect.poll(calls).toBe(1);
   await page.getByRole('button', { name: 'Add expense' }).click();
   await typeAmount(page, '5');
+  await typeTitle(page);
   await page.getByRole('button', { name: 'Groceries', exact: true }).click();
   await expect(page.getByTestId('left-figure')).toHaveText('$1,795.00');
   expect(await calls()).toBe(1);

@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { precacheList } from './build';
-import { FIXED_NOW, firstRun, typeAmount } from './helpers';
+import { FIXED_NOW, firstRun, typeAmount, typeTitle } from './helpers';
 
 const historyRows = (page: Page) => page.locator('main.history').getByRole('list').getByRole('button');
 
@@ -79,11 +79,13 @@ test('with the network off after one visit, the app starts cold, saves, edits an
   // An expense saves and Home's figures follow.
   await app.getByRole('button', { name: 'Add expense' }).click();
   await typeAmount(app, '12.50');
+  await typeTitle(app);
   await app.getByRole('button', { name: 'Dining out', exact: true }).click();
   await expect(app.getByTestId('left-figure')).toHaveText('$1,787.50');
   await expect(app.getByTestId('spent-line')).toHaveText('$12.50 spent of $1,800.00');
   await app.getByRole('button', { name: 'Add expense' }).click();
   await typeAmount(app, '40');
+  await typeTitle(app);
   await app.getByRole('button', { name: 'Groceries', exact: true }).click();
   await expect(app.getByTestId('left-figure')).toHaveText('$1,747.50');
 
@@ -95,7 +97,7 @@ test('with the network off after one visit, the app starts cold, saves, edits an
   await app.getByRole('button', { name: 'Backspace' }).click();
   await typeAmount(app, '25');
   await app.getByRole('button', { name: 'Save changes' }).click();
-  await expect(historyRows(app).filter({ hasText: 'Groceries' })).toHaveAccessibleName('Groceries, $25.00');
+  await expect(historyRows(app).filter({ hasText: 'Groceries' })).toHaveAccessibleName('Lunch, Groceries, $25.00');
   await historyRows(app).filter({ hasText: 'Dining out' }).click();
   await app.getByRole('button', { name: 'Delete' }).click();
   await expect(historyRows(app)).toHaveCount(1);
@@ -128,7 +130,7 @@ test('with the network off after one visit, the app starts cold, saves, edits an
     await expect(app.getByTestId('spent-line'), restart).toHaveText('$25.00 spent of $1,800.00');
     await app.getByRole('link', { name: 'History' }).click();
     await expect(historyRows(app), restart).toHaveText([/Groceries/]);
-    await expect(historyRows(app), restart).toHaveAccessibleName('Groceries, $25.00');
+    await expect(historyRows(app), restart).toHaveAccessibleName('Lunch, Groceries, $25.00');
     await app.getByRole('link', { name: 'Home' }).click();
     await app.getByRole('link', { name: /Savings/ }).click();
     await expect(app.getByTestId('saved-all'), restart).toHaveText('$400.00');

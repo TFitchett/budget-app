@@ -34,12 +34,16 @@ export function useDateNoteOptions() {
 
 export type DateNoteOptions = ReturnType<typeof useDateNoteOptions>;
 
-/** The date and note chips under the amount, or the date choices or the note field in their place. */
-export function DateNoteChips({ options, today, date, note, onDate, onNote }: {
+/**
+ * The date and note chips under the amount, or the date choices or the note field in their place.
+ * For an expense (`titled`) the note is its title: the field is always there, beside the date.
+ */
+export function DateNoteChips({ options, today, date, note, titled = false, onDate, onNote }: {
   options: DateNoteOptions;
   today: LocalDate;
   date: LocalDate;
   note: string;
+  titled?: boolean;
   onDate: (date: LocalDate) => void;
   onNote: (note: string) => void;
 }) {
@@ -78,20 +82,21 @@ export function DateNoteChips({ options, today, date, note, onDate, onNote }: {
   }
 
   return (
-    <div class={open === 'note' ? 'chips wide' : 'chips'}>
+    <div class={titled || open === 'note' ? 'chips wide' : 'chips'}>
       <button type="button" class="chip" ref={dateChip} onClick={() => setOpen('date')}>
         <Icon name="calendar" />
         <span class="vh">Date: </span>
         <span class="text">{dayLabel(date, today)}</span>
       </button>
-      {open === 'note' ? (
+      {titled || open === 'note' ? (
         <div class="notefield">
           <Icon name="note" />
           <input
             ref={noteInput}
             type="text"
-            aria-label="Note"
-            placeholder="What was it for?"
+            aria-label={titled ? 'Title' : 'Note'}
+            aria-required={titled ? 'true' : undefined}
+            placeholder={titled ? 'Title' : 'What was it for?'}
             maxLength={NOTE_MAX}
             autocomplete="off"
             enterKeyHint="done"
@@ -102,7 +107,9 @@ export function DateNoteChips({ options, today, date, note, onDate, onNote }: {
               // field stays open on blur, so a tap elsewhere never moves the chips under the finger.
               if (e.key === 'Enter' && !e.isComposing) {
                 e.preventDefault();
-                close();
+                // The title field stays; leaving it puts the phone's keyboard away, off the categories.
+                if (titled) e.currentTarget.closest<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true });
+                else close();
               }
             }}
           />

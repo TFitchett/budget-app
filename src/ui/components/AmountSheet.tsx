@@ -69,11 +69,13 @@ export type AmountForm = ReturnType<typeof useAmountForm>;
  * the date and note chips, the failure line, the keypad and the actions under it. The expense sheet
  * puts its hint and category tiles above the keypad; the sweep sheet has neither.
  */
-export function AmountSheet({ form, variant, title, today, hint, hintSpoken, under, onEscape, onClose, children, actions }: {
+export function AmountSheet({ form, variant, title, titled, today, hint, hintSpoken, under, onEscape, onClose, children, actions }: {
   form: AmountForm;
   /** Classes after `sheet amountsheet`: the kind and the mode, such as `expense add` or `sweep edit`. */
   variant: string;
   title: string;
+  /** An expense: its note is a title, in a field that always shows. */
+  titled?: boolean;
   today: LocalDate;
   /** A line over `children`, hidden from screen readers, which hear the same words as the group's name. */
   hint?: string;
@@ -128,7 +130,7 @@ export function AmountSheet({ form, variant, title, today, hint, hintSpoken, und
             <span class="vh">Amount </span>
             <span class="value" data-testid="sheet-amount">{shown}</span>
           </p>
-          <DateNoteChips options={options} today={today} date={form.date} note={form.note} onDate={form.setDate} onNote={form.setNote} />
+          <DateNoteChips options={options} today={today} date={form.date} note={form.note} titled={titled} onDate={form.setDate} onNote={form.setNote} />
           {under}
         </div>
 

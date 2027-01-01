@@ -1,16 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
-import { firstRun, seed, storedExpenses, typeAmount } from './helpers';
+import { firstRun, seed, storedExpenses, typeAmount, typeTitle } from './helpers';
 
 const sheet = (page: Page) => page.getByRole('dialog', { name: 'Add expense' });
 const addButton = (page: Page) => page.getByRole('button', { name: 'Add expense' });
 
-test('logging an expense takes 2 taps plus the amount digits', async ({ page }) => {
+test('logging an expense takes the Add tap, the amount, a title and one category tap', async ({ page }) => {
   await firstRun(page);
-  let taps = 0;
-  await page.getByRole('button', { name: 'Add expense' }).click(); taps++;
-  await typeAmount(page, '12.50'); // keypad taps sit outside the budget
-  await page.getByRole('button', { name: 'Dining out', exact: true }).click(); taps++;
-  expect(taps).toBe(2);
+  await page.getByRole('button', { name: 'Add expense' }).click();
+  await typeAmount(page, '12.50');
+  await typeTitle(page);
+  await page.getByRole('button', { name: 'Dining out', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Added $12.50 to Dining out');
   await expect(page.getByTestId('left-figure')).toHaveText('$1,787.50');
   await expect(page.getByTestId('spent-line')).toHaveText('$12.50 spent of $1,800.00');
@@ -51,6 +50,7 @@ test('on a small phone with many categories the tiles show a part row of keys, s
   await firstRun(page, '1800', ['Groceries', 'Dining out', 'Transport', 'Fun', 'Shopping', 'Health', 'Pets', 'Travel', 'Home', 'Gifts', 'Personal care', 'Subscriptions']);
   await addButton(page).click();
   await typeAmount(page, '12.50');
+  await typeTitle(page);
   const grid = sheet(page).getByRole('group', { name: 'Tap a category to save' });
   const tile = sheet(page).getByRole('button', { name: 'Personal care', exact: true });
   const cut = await grid.evaluate((el) => {
@@ -76,19 +76,35 @@ test('on a small phone with many categories the tiles show a part row of keys, s
   await expect(page.getByRole('status')).toContainText('Added $12.50 to Personal care');
 });
 
-test('category tiles wait for an amount', async ({ page }) => {
+test('category tiles wait for an amount and a title, and the sheet says what is missing', async ({ page }) => {
   await firstRun(page);
   await page.getByRole('button', { name: 'Add expense' }).click();
-  await expect(page.getByRole('button', { name: 'Groceries', exact: true })).toBeDisabled();
+  const tile = page.getByRole('button', { name: 'Groceries', exact: true });
+  const title = sheet(page).getByLabel('Title');
+  await expect(title).toHaveAttribute('aria-required', 'true');
+  await expect(tile).toBeDisabled();
   await typeAmount(page, '7');
-  await expect(page.getByRole('button', { name: 'Groceries', exact: true })).toBeEnabled();
+  await expect(tile).toBeDisabled();
+  await expect(sheet(page).getByText('Add a title, then tap a category')).toBeVisible();
+  // Spaces are no title.
+  await title.fill('   ');
+  await expect(tile).toBeDisabled();
+  await title.fill('Milk');
+  await expect(tile).toBeEnabled();
+  await expect(sheet(page).getByText('Tap a category to save')).toBeVisible();
+  await page.getByRole('button', { name: 'Backspace' }).click();
+  await expect(tile).toBeDisabled();
+  await typeAmount(page, '7');
   await expect(page.getByRole('button', { name: /^Save/ })).toHaveCount(0);
+  await tile.click();
+  expect((await storedExpenses(page)).map((e) => e.note)).toEqual(['Milk']);
 });
 
 test('Undo takes the entry back', async ({ page }) => {
   await firstRun(page);
   await page.getByRole('button', { name: 'Add expense' }).click();
   await typeAmount(page, '40');
+  await typeTitle(page);
   await page.getByRole('button', { name: 'Groceries', exact: true }).click();
   await expect(page.getByTestId('left-figure')).toHaveText('$1,760.00');
   await page.getByRole('button', { name: 'Undo' }).click();
@@ -103,6 +119,7 @@ test('the toast leaves after 5 seconds', async ({ page }) => {
   await firstRun(page);
   await page.getByRole('button', { name: 'Add expense' }).click();
   await typeAmount(page, '5');
+  await typeTitle(page);
   await page.getByRole('button', { name: 'Groceries', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
   await page.clock.runFor(4900);
@@ -111,14 +128,13 @@ test('the toast leaves after 5 seconds', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
 });
 
-test('yesterday and a note are optional extras', async ({ page }) => {
+test('an expense can be for yesterday', async ({ page }) => {
   await firstRun(page);
   await page.getByRole('button', { name: 'Add expense' }).click();
   await typeAmount(page, '18.40');
   await page.getByRole('button', { name: 'Today' }).click();
   await page.getByRole('button', { name: 'Yesterday' }).click();
-  await page.getByRole('button', { name: 'Add note' }).click();
-  await page.getByLabel('Note').fill('lunch');
+  await typeTitle(page, 'lunch');
   await page.getByRole('button', { name: 'Dining out', exact: true }).click();
   await page.getByRole('link', { name: 'History' }).click();
   // The toast also says "for yesterday", so read the History list only.
@@ -133,6 +149,7 @@ test('a double tap on a category tile saves one entry', async ({ page }) => {
   await firstRun(page);
   await addButton(page).click();
   await typeAmount(page, '40');
+  await typeTitle(page);
   // Two clicks in one task, before any re-render can close the sheet.
   await page.evaluate(() => {
     const tile = [...document.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent?.trim() === 'Groceries');
@@ -189,6 +206,7 @@ test('the close button and a save leave no history entry behind', async ({ page 
 
   await addButton(page).click();
   await typeAmount(page, '3');
+  await typeTitle(page);
   await page.getByRole('button', { name: 'Transport', exact: true }).click();
   await expect(sheet(page)).toHaveCount(0);
   await expect(page).toHaveURL(/#\/history$/);
@@ -245,6 +263,7 @@ test('Backspace and the decimal point edit the amount', async ({ page }) => {
   await expect(figure).toHaveText('$1,234.56');
   await page.getByRole('button', { name: 'Backspace' }).click();
   await expect(figure).toHaveText('$1,234.5');
+  await typeTitle(page);
   await page.getByRole('button', { name: 'Groceries', exact: true }).click();
   // An entry dated today names no date.
   await expect(page.getByRole('status')).toHaveText(/^Added \$1,234\.50 to Groceries\s*Undo$/);
@@ -267,29 +286,26 @@ test('the largest amount stays inside the sheet', async ({ page }) => {
   expect(fits).toBe(true);
 });
 
-test('Yesterday, a picked date and a trimmed note reach the entry', async ({ page }) => {
+test('Yesterday, a picked date and a trimmed title reach the entry', async ({ page }) => {
   await firstRun(page);
   await addButton(page).click();
   await typeAmount(page, '18.40');
   await sheet(page).getByRole('button', { name: /Today/ }).click();
   await sheet(page).getByRole('button', { name: 'Yesterday', exact: true }).click();
   await expect(sheet(page).getByRole('button', { name: /Yesterday/ })).toHaveCount(1);
-  await sheet(page).getByRole('button', { name: 'Add note' }).click();
-  const note = page.getByLabel('Note');
-  await expect(note).toBeFocused();
-  await expect(note).toHaveAttribute('maxlength', '140');
-  expect(await note.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
-  await note.fill('  lunch  ');
-  // Enter closes the field; it never saves the expense.
-  await note.press('Enter');
-  await expect(sheet(page)).toBeVisible();
-  await expect(page.getByLabel('Note')).toHaveCount(0);
-  await expect(sheet(page).getByRole('button', { name: /lunch/ })).toBeVisible();
+  const title = sheet(page).getByLabel('Title');
+  await expect(title).toHaveAttribute('maxlength', '140');
+  expect(await title.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
+  await title.fill('  lunch  ');
+  // Enter leaves the field, which puts a phone's keyboard away; it never saves the expense.
+  await title.press('Enter');
+  await expect(sheet(page)).toBeFocused();
+  await expect(title).toHaveValue('  lunch  ');
   await page.getByRole('button', { name: 'Dining out', exact: true }).click();
   await expect(page.getByRole('status')).toHaveText(/^Added \$18\.40 to Dining out for yesterday\s*Undo$/);
   const rows = page.getByRole('region', { name: 'Recent expenses' }).getByRole('listitem');
   await expect(rows).toHaveCount(1);
-  await expect(rows.nth(0)).toHaveText(/^Dining out\s*Yesterday, lunch\s*\$18\.40$/);
+  await expect(rows.nth(0)).toHaveText(/^lunch\s*Yesterday, Dining out\s*\$18\.40$/);
 
   await addButton(page).click();
   await typeAmount(page, '9');
@@ -301,10 +317,11 @@ test('Yesterday, a picked date and a trimmed note reach the entry', async ({ pag
     el.dispatchEvent(new Event('change', { bubbles: true }));
   });
   await expect(sheet(page).getByRole('button', { name: /Tue, Mar 2/ })).toBeVisible();
+  await typeTitle(page, 'Milk');
   await page.getByRole('button', { name: 'Groceries', exact: true }).click();
   await expect(page.getByRole('status')).toHaveText(/^Added \$9\.00 to Groceries for Mar 2\s*Undo$/);
   await expect(rows).toHaveCount(2);
-  await expect(rows.nth(1)).toHaveText(/^Groceries\s*Tue, Mar 2\s*\$9\.00$/);
+  await expect(rows.nth(1)).toHaveText(/^Milk\s*Tue, Mar 2, Groceries\s*\$9\.00$/);
 });
 
 test('tiles show active categories in order, each with its color key', async ({ page }) => {
@@ -368,6 +385,7 @@ test('a failed save keeps the sheet open with the amount, and a retry saves', as
   await firstRun(page);
   await addButton(page).click();
   await typeAmount(page, '40');
+  await typeTitle(page);
   // Every store write fails until put is put back.
   await page.evaluate(() => {
     const put = IDBObjectStore.prototype.put;
@@ -476,6 +494,7 @@ test('a failed Undo says so', async ({ page }) => {
   await firstRun(page);
   await addButton(page).click();
   await typeAmount(page, '40');
+  await typeTitle(page);
   await page.getByRole('button', { name: 'Groceries', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
   await page.evaluate(() => {
@@ -546,16 +565,16 @@ function expectNoOverlap(parts: Record<string, Box>) {
   expect(hits).toEqual([]);
 }
 
-test('on a short screen with the note open, nothing in the sheet overlaps', async ({ page }) => {
+test('on a short screen with the title in focus, nothing in the sheet overlaps', async ({ page }) => {
   // 500px tall stands in for a page shrunk by the on-screen keyboard.
   await page.setViewportSize({ width: 393, height: 500 });
   await firstRun(page, '1800', SEVEN);
   await openSettled(page);
   await typeAmount(page, '12.50');
-  await sheet(page).getByRole('button', { name: 'Add note' }).click();
-  const note = page.getByLabel('Note');
-  await expect(note).toBeFocused();
-  await expect(note).toBeInViewport({ ratio: 1 });
+  const title = sheet(page).getByLabel('Title');
+  await title.click();
+  await expect(title).toBeFocused();
+  await expect(title).toBeInViewport({ ratio: 1 });
   const parts = await sheetParts(page);
   expect(parts.amount.top).toBeGreaterThanOrEqual(parts.title.bottom);
   expect(parts.chips.bottom).toBeLessThanOrEqual(parts.hint.top);
@@ -599,6 +618,7 @@ test('a slow save leaves a newer sheet alone', async ({ page }) => {
   });
   await addButton(page).click();
   await typeAmount(page, '40');
+  await typeTitle(page);
   await page.getByRole('button', { name: 'Groceries', exact: true }).click();
   await page.goBack();
   await expect(sheet(page)).toHaveCount(0);
@@ -621,7 +641,7 @@ test('a slow save leaves a newer sheet alone', async ({ page }) => {
   await expect(page.getByTestId('spent-line')).toHaveText('$0.00 spent of $1,800.00');
 });
 
-test('at 360x640 a long note never truncates the date, even one in another year', async ({ page }) => {
+test('at 360x640 a long title never truncates the date, even one in another year', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await firstRun(page);
   await openSettled(page);
@@ -632,18 +652,16 @@ test('at 360x640 a long note never truncates the date, even one in another year'
     el.dispatchEvent(new Event('input', { bubbles: true }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
   });
-  await sheet(page).getByRole('button', { name: 'Add note' }).click();
-  await page.getByLabel('Note').fill('x'.repeat(70) + ' ' + 'y'.repeat(69));
-  await page.getByLabel('Note').press('Enter');
+  const title = sheet(page).getByLabel('Title');
+  await title.fill('x'.repeat(70) + ' ' + 'y'.repeat(69));
   const date = sheet(page).getByRole('button', { name: /^Date:/ });
   await expect(date).toHaveAccessibleName('Date: Sun, Mar 12, 2028');
-  // The date's text shows whole; the note takes the ellipsis; both chips stay inside the sheet.
+  // The date's text shows whole; the title takes what is left; both stay inside the sheet.
   expect(await date.locator('.text').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-  const note = sheet(page).getByRole('button', { name: /^Note:/ });
-  expect(await note.locator('.text').evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
   const panel = (await page.locator('.sheet .panel').boundingBox())!;
-  for (const chip of [date, note]) {
-    const box = (await chip.boundingBox())!;
+  for (const part of [date, title]) {
+    const box = (await part.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(80);
     expect(box.x).toBeGreaterThanOrEqual(panel.x);
     expect(box.x + box.width).toBeLessThanOrEqual(panel.x + panel.width);
   }

@@ -61,7 +61,7 @@ describe('backup', () => {
 
 describe('csv', () => {
   const csv = toCsv(data.expenses, data.categories);
-  it('has a header and CRLF line endings', () => expect(csv.split('\r\n')[0]).toBe('date,amount,category,note'));
+  it('has a header and CRLF line endings', () => expect(csv.split('\r\n')[0]).toBe('date,amount,category,title'));
   it('orders rows by date, then by creation', () => expect(csv.split('\r\n')[1]).toBe('2027-03-16,64.12,Groceries,'));
   it('quotes a note with a comma or a quote', () => expect(csv.split('\r\n')[2]).toBe('2027-03-17,18.40,Dining out,"lunch, with ""tip"""'));
   it('neutralizes a note a spreadsheet would read as a formula', () => {
